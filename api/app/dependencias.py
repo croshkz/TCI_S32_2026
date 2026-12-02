@@ -13,8 +13,11 @@ def stock_service(
     return StockService(session, notificador)
 
 
-def incidencia_service(session: Session = Depends(get_session)) -> IncidenciaService:
-    return IncidenciaService(session)
+def incidencia_service(
+    session: Session = Depends(get_session),
+    notificador: Notificador = Depends(get_notificador),
+) -> IncidenciaService:
+    return IncidenciaService(session, notificador)
 
 
 def reserva_service(

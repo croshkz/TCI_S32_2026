@@ -8,12 +8,19 @@ import {
   type Usuario,
 } from './api/client'
 import Incidencia from './pages/Incidencia'
+import SeguimientoIncidencia from './pages/SeguimientoIncidencia'
 import RegistrarUso from './pages/RegistrarUso'
 import CargarStock from './pages/CargarStock'
 import Login from './pages/Login'
 
 const VISTAS = [
   { id: 'incidencia', etiqueta: 'Incidencia', titulo: 'Registro de Incidencia', Componente: Incidencia },
+  {
+    id: 'seguimiento',
+    etiqueta: 'Seguimiento',
+    titulo: 'Seguimiento de Incidencias',
+    Componente: SeguimientoIncidencia,
+  },
   { id: 'uso-repuesto', etiqueta: 'Registrar uso', titulo: 'Registrar uso de repuesto', Componente: RegistrarUso },
   { id: 'carga-stock', etiqueta: 'Cargar stock', titulo: 'Cargar stock', Componente: CargarStock },
 ] as const
