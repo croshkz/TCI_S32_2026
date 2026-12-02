@@ -27,4 +27,4 @@ Las reglas de negocio dependen del rol: solo Mantenimiento y Encargado registran
 - La API no guarda estado de sesión.
 - Modificar el rol dentro del token invalida la firma (`test_auth_jwt.py`).
 - Si a un usuario se le cambia el rol, el cambio rige recién cuando vence su token. No hay revocación antes de la expiración.
-- En cualquier entorno que no sea desarrollo hay que definir `JWT_SECRET`.
+- `JWT_SECRET` es obligatorio en todos los entornos, también en desarrollo: la API no arranca si falta, si tiene menos de 32 caracteres o si es una clave que estuvo publicada en el repositorio (`CLAVES_COMPROMETIDAS` en `app/config.py`). Se define en `.env`, que no se versiona (CR-03, `test_jwt_secreto.py`).

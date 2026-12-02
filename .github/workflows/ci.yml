@@ -30,12 +30,17 @@ jobs:
     env:
       DATABASE_URL: postgresql+psycopg://planta:planta@localhost:5432/planta
       TEST_DATABASE_URL: postgresql+psycopg://planta:planta@localhost:5432/planta_test
-      JWT_SECRET: ci-clave-de-pruebas-no-usar-en-produccion
     defaults:
       run:
         working-directory: api
     steps:
       - uses: actions/checkout@v4
+
+      - name: Generar un JWT_SECRET aleatorio para esta corrida
+        run: |
+          secreto="$(openssl rand -base64 48 | tr -d '\n')"
+          echo "::add-mask::$secreto"
+          echo "JWT_SECRET=$secreto" >> "$GITHUB_ENV"
 
       - uses: astral-sh/setup-uv@v6
         with:

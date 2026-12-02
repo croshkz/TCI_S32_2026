@@ -63,11 +63,14 @@ docker compose down          # apagar, conservando los datos
 docker compose down -v       # apagar y BORRAR la base, para volver al estado inicial del seed
 ```
 
-La clave con la que se firman los tokens se toma de la variable `JWT_SECRET`. Si no está definida, Compose usa una clave de desarrollo; en cualquier otro entorno hay que definirla:
+La clave con la que se firman los tokens se toma de la variable `JWT_SECRET` y es **obligatoria**: si falta, es más corta que 32 caracteres o es una de las claves que alguna vez estuvieron publicadas en el repositorio, la API no arranca. Antes del primer `docker compose up` hay que crear el archivo `.env` (no se versiona):
 
 ```bash
-JWT_SECRET="una-clave-larga-y-secreta-de-al-menos-32-caracteres" docker compose up --build
+cp .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(48))"   # pegar el resultado en JWT_SECRET
 ```
+
+Las claves por defecto anteriores (la de Compose, la de `config.py`, la del CI y el ejemplo de este README) quedaron revocadas: la API se niega a arrancar con ellas y los tokens firmados con ellas dan `401`. Cada entorno que las usaba tiene que generar una clave nueva. El CI genera una clave aleatoria en cada corrida.
 
 ## Cuentas de demo
 
