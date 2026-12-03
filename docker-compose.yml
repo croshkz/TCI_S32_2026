@@ -28,7 +28,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://planta:planta@db:5432/planta
       UPLOAD_DIR: /app/uploads
-      JWT_SECRET: ${JWT_SECRET:-desarrollo-tci-s32-cambiar-en-produccion}
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET. Copiá .env.example a .env y generá una clave (ver README).}
     volumes:
       - archivos:/app/uploads
     depends_on:

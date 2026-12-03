@@ -1,6 +1,11 @@
 import os
+import secrets
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+
+# La API no arranca sin un secreto seguro: si el entorno no define uno, la suite usa uno
+# aleatorio por corrida, antes de importar la aplicación.
+os.environ.setdefault("JWT_SECRET", secrets.token_urlsafe(48))
 
 import pytest
 from fastapi.testclient import TestClient
