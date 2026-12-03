@@ -72,6 +72,15 @@ class Repuesto(SQLModel, table=True):
 
 
 class Incidencia(SQLModel, table=True):
+    # Una incidencia RESUELTA siempre tiene informe, autor y fecha de cierre.
+    __table_args__ = (
+        CheckConstraint(
+            "estado <> 'RESUELTA' OR (informe_resolucion IS NOT NULL AND resuelta_por IS NOT NULL "
+            "AND resuelta_en IS NOT NULL)",
+            name="ck_incidencia_resuelta_con_informe",
+        ),
+    )
+
     id: int | None = Field(default=None, primary_key=True)
     maquina_id: int = Field(foreign_key="maquina.id")
     descripcion: str
@@ -79,6 +88,9 @@ class Incidencia(SQLModel, table=True):
     estado: EstadoIncidencia = EstadoIncidencia.REPORTADA
     reportada_por: str
     creada_en: datetime = Field(default_factory=ahora)
+    informe_resolucion: str | None = None
+    resuelta_por: str | None = None
+    resuelta_en: datetime | None = None
 
     @property
     def codigo(self) -> str:

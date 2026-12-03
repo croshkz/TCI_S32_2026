@@ -107,6 +107,8 @@ Los números suponen la base recién creada. Si ya la usaste, corré `docker com
 3. **Alerta de stock mínimo (RN-02).** Registrá otro uso, cantidad 4. El stock queda en 5, igual al mínimo, y aparece el aviso "El stock llegó al mínimo. El repuesto pasa a la lista de compras.". La alerta también queda en `docker compose logs api`.
 4. **Stock insuficiente.** Intentá usar 20 unidades. Aparece "La cantidad supera el stock disponible (5)." y el stock no cambia.
 5. **Cargar stock recibido.** En **Cargar stock**, con `REP-6204` cargado, completá lote `L-2026-045`, cantidad 10, ubicación `A-03-12` y tocá **Cargar stock**. Aparece "Stock cargado. Stock resultante: 15".
+6. **Pasar la incidencia nueva a reparación.** En **Seguimiento**, elegí `INC-0003 · Banda 3 · Reportada` y tocá **Iniciar reparación**. A partir de ahí `INC-0003` aparece como destino válido en **Registrar uso**.
+7. **Resolver con informe (CU-02).** En **Seguimiento**, con `INC-0003` elegida, escribí el informe "Se realineó la banda y se ajustaron los rodillos." y tocá **Resolver incidencia**. Aparece "Incidencia INC-0003 resuelta por Mantenimiento Demo. Ya no admite usos de repuestos.", el aviso de cierre queda en `docker compose logs api` e `INC-0003` deja de figurar como destino en **Registrar uso**. El botón no se habilita con un informe de menos de 10 caracteres.
 
 ### Parte 2: reservas en Swagger (http://localhost:8080/docs)
 
@@ -117,7 +119,8 @@ Las reservas todavía no tienen pantalla en el front; se prueban desde Swagger.
 3. **Lo reservado no se usa en otra incidencia.** `POST /repuestos/REP-6204/usos` con `{"destino_id": "INC-0002", "cantidad": 6}`. Responde `409 STOCK_RESERVADO`.
 4. **Solo el Encargado libera.** `POST /reservas/RES-0001/liberacion` con el token de `mantenimiento` responde `403`. Repetí el login con `encargado`, volvé a autorizar y ejecutá la liberación: responde `200`, la reserva queda `LIBERADA` y el aviso aparece en `docker compose logs api`.
 5. **Trazabilidad (RN-06).** `GET /repuestos/REP-6204/movimientos` devuelve la historia del repuesto en orden: los consumos en `INC-0001`, la recepción `REC-0001`, la reserva `RES-0001` y su liberación. Cualquier rol puede consultarla.
-6. **Pasar la incidencia nueva a reparación.** Con `mantenimiento`, `POST /incidencias/INC-0003/reparacion`. A partir de ahí `INC-0003` aparece como destino válido en **Registrar uso**.
+6. **Informe de resolución persistido.** `GET /incidencias/INC-0003` devuelve el informe, quién y cuándo la resolvió, y los repuestos usados. Cualquier rol puede consultarlo.
+7. **Una incidencia resuelta no admite usos.** Con `mantenimiento`, `POST /repuestos/REP-6204/usos` con `{"destino_id": "INC-0003", "cantidad": 1}` responde `409 DESTINO_INVALIDO` y el stock no cambia. Volver a resolverla responde `409 TRANSICION_INVALIDA`.
 
 ## Tests
 

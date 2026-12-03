@@ -12,6 +12,7 @@ from app.models import (
     FotoIncidencia,
     Incidencia,
     LineaUso,
+    Maquina,
     MovimientoStock,
     Recepcion,
     Repuesto,
@@ -48,6 +49,16 @@ class EstadoStock:
     @property
     def bajo_umbral(self) -> bool:
         return self.stock_disponible <= self.repuesto.umbral_minimo
+
+
+@dataclass(frozen=True)
+class DetalleIncidencia:
+    incidencia: Incidencia
+    maquina: Maquina
+    usos: list[tuple[LineaUso, Repuesto]]
+
+
+INFORME_LARGO_MINIMO = 10
 
 
 def parsear_codigo(codigo: str, prefijo: str) -> int | None:
@@ -179,8 +190,9 @@ class StockService:
         return repuesto
 
     def _incidencia_en_reparacion(self, destino_id: str) -> Incidencia:
+        # Se bloquea la incidencia para que no se resuelva mientras se registra el uso.
         incidencia_id = parsear_codigo(destino_id, "INC")
-        incidencia = self.incidencias.obtener(incidencia_id) if incidencia_id is not None else None
+        incidencia = self.incidencias.obtener(incidencia_id, bloquear=True) if incidencia_id is not None else None
         if incidencia is None:
             raise NoEncontrado(f"No existe la incidencia {destino_id}.")
         if incidencia.estado != EstadoIncidencia.EN_REPARACION:
@@ -192,8 +204,9 @@ class StockService:
 
 
 class IncidenciaService:
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, notificador: Notificador) -> None:
         self.session = session
+        self.notificador = notificador
         self.incidencias = IncidenciaRepository(session)
         self.maquinas = MaquinaRepository(session)
 
@@ -224,10 +237,7 @@ class IncidenciaService:
         return incidencia
 
     def iniciar_reparacion(self, codigo: str) -> Incidencia:
-        incidencia_id = parsear_codigo(codigo, "INC")
-        incidencia = self.incidencias.obtener(incidencia_id) if incidencia_id is not None else None
-        if incidencia is None:
-            raise NoEncontrado(f"No existe la incidencia {codigo}.")
+        incidencia = self._incidencia(codigo, bloquear=True)
         if incidencia.estado != EstadoIncidencia.REPORTADA:
             raise ReglaDeNegocio(
                 "TRANSICION_INVALIDA",
@@ -238,8 +248,51 @@ class IncidenciaService:
         self.session.commit()
         return incidencia
 
+    def resolver(self, codigo: str, informe: str, usuario: Usuario) -> DetalleIncidencia:
+        informe = informe.strip()
+        if len(informe) < INFORME_LARGO_MINIMO:
+            raise ReglaDeNegocio(
+                "INFORME_REQUERIDO",
+                "El informe de resolución debe describir el trabajo realizado "
+                f"(al menos {INFORME_LARGO_MINIMO} caracteres).",
+            )
+        incidencia = self._incidencia(codigo, bloquear=True)
+        if incidencia.estado != EstadoIncidencia.EN_REPARACION:
+            raise ReglaDeNegocio(
+                "TRANSICION_INVALIDA",
+                f"Solo una incidencia EN_REPARACION se puede resolver (estado actual {incidencia.estado}).",
+            )
+
+        incidencia.estado = EstadoIncidencia.RESUELTA
+        incidencia.informe_resolucion = informe
+        incidencia.resuelta_por = usuario.nombre
+        incidencia.resuelta_en = ahora()
+        self.incidencias.agregar(incidencia)
+        self.session.commit()
+
+        detalle = self._detalle(incidencia)
+        self.notificador.incidencia_resuelta(incidencia, detalle.maquina)
+        return detalle
+
+    def obtener(self, codigo: str) -> DetalleIncidencia:
+        return self._detalle(self._incidencia(codigo))
+
+    def listar(self, estado: EstadoIncidencia | None = None) -> list[tuple[Incidencia, Maquina]]:
+        return list(self.incidencias.listar(estado))
+
     def destinos_de_uso(self) -> list[tuple[str, str]]:
         return [(incidencia.codigo, maquina.nombre) for incidencia, maquina in self.incidencias.listar_en_reparacion()]
+
+    def _incidencia(self, codigo: str, *, bloquear: bool = False) -> Incidencia:
+        incidencia_id = parsear_codigo(codigo, "INC")
+        incidencia = self.incidencias.obtener(incidencia_id, bloquear=bloquear) if incidencia_id is not None else None
+        if incidencia is None:
+            raise NoEncontrado(f"No existe la incidencia {codigo}.")
+        return incidencia
+
+    def _detalle(self, incidencia: Incidencia) -> DetalleIncidencia:
+        maquina = self.session.get(Maquina, incidencia.maquina_id)
+        return DetalleIncidencia(incidencia, maquina, list(self.incidencias.usos(incidencia.id)))
 
 
 class ReservaService:

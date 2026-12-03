@@ -62,7 +62,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Lista las incidencias, opcionalmente filtradas por estado. Cualquier rol autenticado. */
+        get: operations["listarIncidencias"];
         put?: never;
         /** Reporta una incidencia (nace REPORTADA). Roles OPERARIO, MANTENIMIENTO, ENCARGADO. */
         post: operations["crearIncidencia"];
@@ -83,6 +84,44 @@ export interface paths {
         put?: never;
         /** Pasa una incidencia REPORTADA a EN_REPARACION. Roles MANTENIMIENTO, ENCARGADO. */
         post: operations["iniciarReparacion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incidencias/{codigo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalle de una incidencia con los repuestos usados y el informe de resolución. Cualquier rol autenticado. */
+        get: operations["obtenerIncidencia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incidencias/{codigo}/resolucion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cierra una incidencia EN_REPARACION con su informe de resolución y avisa el cierre. Roles MANTENIMIENTO, ENCARGADO.
+         * @description El informe queda guardado junto con quién y cuándo resolvió la incidencia. Una incidencia
+         *     RESUELTA deja de ser destino de uso: cualquier uso posterior se rechaza con `DESTINO_INVALIDO`.
+         */
+        post: operations["resolverIncidencia"];
         delete?: never;
         options?: never;
         head?: never;
@@ -291,6 +330,8 @@ export interface components {
             expira_en: number;
             usuario: components["schemas"]["Usuario"];
         };
+        /** @enum {string} */
+        EstadoIncidencia: "REPORTADA" | "EN_REPARACION" | "RESUELTA";
         Incidencia: {
             /** @example INC-0003 */
             id: string;
@@ -299,6 +340,58 @@ export interface components {
              * @enum {string}
              */
             estado: "REPORTADA" | "EN_REPARACION" | "RESUELTA";
+        };
+        IncidenciaResumen: components["schemas"]["Incidencia"] & {
+            /** @example Caldera 2 */
+            maquina: string;
+            /** @example La caldera pierde presión al arrancar. */
+            descripcion: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-19T10:15:00Z
+             */
+            creada_en: string;
+        };
+        IncidenciaDetalle: components["schemas"]["IncidenciaResumen"] & {
+            turno: components["schemas"]["Turno"];
+            /** @example Operario Demo */
+            reportada_por: string;
+            repuestos_usados: components["schemas"]["RepuestoUsado"][];
+            /** @description Solo está presente cuando la incidencia está RESUELTA. */
+            informe: components["schemas"]["InformeResolucion"] | null;
+        };
+        RepuestoUsado: {
+            /** @example REP-6204 */
+            repuesto_codigo: string;
+            /** @example Rodamiento 6204 */
+            repuesto_nombre: string;
+            /** @example 2 */
+            cantidad: number;
+            /** @example Mantenimiento Demo */
+            usuario: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-19T11:02:00Z
+             */
+            fecha: string;
+        };
+        InformeResolucion: {
+            /** @example Se reemplazó el rodamiento del motor y se verificó la presión. */
+            texto: string;
+            /** @example Mantenimiento Demo */
+            resuelta_por: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-19T12:40:00Z
+             */
+            resuelta_en: string;
+        };
+        ResolucionPedido: {
+            /**
+             * @description Trabajo realizado. Debe tener al menos 10 caracteres útiles.
+             * @example Se reemplazó el rodamiento del motor y se verificó la presión.
+             */
+            informe: string;
         };
         /** @description `stock_disponible = stock_fisico - stock_reservado`. */
         Stock: {
@@ -458,6 +551,7 @@ export interface components {
     parameters: {
         /** @description Código QR o de barras del repuesto. */
         Codigo: string;
+        CodigoIncidencia: string;
         CodigoReserva: string;
     };
     requestBodies: never;
@@ -550,6 +644,30 @@ export interface operations {
             401: components["responses"]["NoAutenticado"];
         };
     };
+    listarIncidencias: {
+        parameters: {
+            query?: {
+                estado?: components["schemas"]["EstadoIncidencia"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Incidencias ordenadas por código. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidenciaResumen"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            422: components["responses"]["DatosInvalidos"];
+        };
+    };
     crearIncidencia: {
         parameters: {
             query?: never;
@@ -629,6 +747,69 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    obtenerIncidencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                codigo: components["parameters"]["CodigoIncidencia"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Detalle de la incidencia. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidenciaDetalle"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    resolverIncidencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                codigo: components["parameters"]["CodigoIncidencia"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolucionPedido"];
+            };
+        };
+        responses: {
+            /** @description Incidencia resuelta con su informe. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidenciaDetalle"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["PermisoDenegado"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description La incidencia no está EN_REPARACION o el informe no describe el trabajo realizado. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["DatosInvalidos"];
         };
     };
     listarDestinosUso: {

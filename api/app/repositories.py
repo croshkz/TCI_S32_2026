@@ -8,6 +8,7 @@ from app.models import (
     EstadoIncidencia,
     EstadoReserva,
     Incidencia,
+    LineaUso,
     Maquina,
     MovimientoStock,
     Repuesto,
@@ -71,8 +72,25 @@ class UbicacionRepository(Repositorio):
 
 
 class IncidenciaRepository(Repositorio):
-    def obtener(self, incidencia_id: int) -> Incidencia | None:
-        return self.session.get(Incidencia, incidencia_id)
+    def obtener(self, incidencia_id: int, *, bloquear: bool = False) -> Incidencia | None:
+        consulta = select(Incidencia).where(Incidencia.id == incidencia_id)
+        if bloquear:
+            consulta = consulta.with_for_update().execution_options(populate_existing=True)
+        return self.session.exec(consulta).first()
+
+    def listar(self, estado: EstadoIncidencia | None = None) -> Sequence[tuple[Incidencia, Maquina]]:
+        consulta = select(Incidencia, Maquina).join(Maquina, Maquina.id == Incidencia.maquina_id)
+        if estado is not None:
+            consulta = consulta.where(Incidencia.estado == estado)
+        return self.session.exec(consulta.order_by(Incidencia.id)).all()
+
+    def usos(self, incidencia_id: int) -> Sequence[tuple[LineaUso, Repuesto]]:
+        return self.session.exec(
+            select(LineaUso, Repuesto)
+            .join(Repuesto, Repuesto.id == LineaUso.repuesto_id)
+            .where(LineaUso.incidencia_id == incidencia_id)
+            .order_by(LineaUso.fecha, LineaUso.id)
+        ).all()
 
     def listar_en_reparacion(self) -> Sequence[tuple[Incidencia, Maquina]]:
         return self.session.exec(

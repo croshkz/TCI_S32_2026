@@ -1,13 +1,31 @@
 from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 
 from app.almacenamiento import guardar_archivo
-from app.auth import Usuario, requiere_rol
+from app.auth import Usuario, requiere_rol, usuario_actual
 from app.dependencias import incidencia_service
-from app.models import Rol, Turno
-from app.schemas import DestinoUso, IncidenciaRespuesta
+from app.models import EstadoIncidencia, Rol, Turno
+from app.schemas import DestinoUso, IncidenciaDetalle, IncidenciaRespuesta, IncidenciaResumen, ResolucionCrear
 from app.services import IncidenciaService
 
 router = APIRouter(tags=["incidencias"])
+
+
+@router.get("/incidencias", response_model=list[IncidenciaResumen])
+def listar_incidencias(
+    estado: EstadoIncidencia | None = None,
+    _usuario: Usuario = Depends(usuario_actual),
+    servicio: IncidenciaService = Depends(incidencia_service),
+) -> list[IncidenciaResumen]:
+    return [IncidenciaResumen.desde(incidencia, maquina) for incidencia, maquina in servicio.listar(estado)]
+
+
+@router.get("/incidencias/{codigo}", response_model=IncidenciaDetalle)
+def obtener_incidencia(
+    codigo: str,
+    _usuario: Usuario = Depends(usuario_actual),
+    servicio: IncidenciaService = Depends(incidencia_service),
+) -> IncidenciaDetalle:
+    return IncidenciaDetalle.desde_detalle(servicio.obtener(codigo))
 
 
 @router.post("/incidencias", status_code=status.HTTP_201_CREATED, response_model=IncidenciaRespuesta)
@@ -32,6 +50,16 @@ def iniciar_reparacion(
 ) -> IncidenciaRespuesta:
     incidencia = servicio.iniciar_reparacion(codigo)
     return IncidenciaRespuesta(id=incidencia.codigo, estado=incidencia.estado)
+
+
+@router.post("/incidencias/{codigo}/resolucion", response_model=IncidenciaDetalle)
+def resolver_incidencia(
+    codigo: str,
+    resolucion: ResolucionCrear,
+    usuario: Usuario = Depends(requiere_rol(Rol.MANTENIMIENTO, Rol.ENCARGADO)),
+    servicio: IncidenciaService = Depends(incidencia_service),
+) -> IncidenciaDetalle:
+    return IncidenciaDetalle.desde_detalle(servicio.resolver(codigo, resolucion.informe, usuario))
 
 
 @router.get("/destinos-uso", response_model=list[DestinoUso])

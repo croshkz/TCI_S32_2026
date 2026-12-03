@@ -6,6 +6,8 @@ export type Repuesto = components['schemas']['Repuesto']
 export type Usuario = components['schemas']['Usuario']
 export type DestinoUso =
   paths['/destinos-uso']['get']['responses'][200]['content']['application/json'][number]
+export type IncidenciaResumen = components['schemas']['IncidenciaResumen']
+export type IncidenciaDetalle = components['schemas']['IncidenciaDetalle']
 export type ApiError = components['schemas']['Error']
 
 type Health = paths['/health']['get']['responses'][200]['content']['application/json']

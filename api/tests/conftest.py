@@ -15,7 +15,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 from app.auth import Usuario, crear_token
 from app.db import get_session
 from app.main import app
-from app.models import Repuesto, Reserva, Rol
+from app.models import Incidencia, Maquina, Repuesto, Reserva, Rol
 from app.notificaciones import get_notificador
 from app.seed import CUENTAS_DEMO, sembrar
 
@@ -29,12 +29,16 @@ CUENTAS = {cuenta.rol: cuenta for cuenta in CUENTAS_DEMO}
 class NotificadorFalso:
     alertas: list[tuple[str, int]] = field(default_factory=list)
     liberaciones: list[tuple[str, str]] = field(default_factory=list)
+    resoluciones: list[tuple[str, str, str]] = field(default_factory=list)
 
     def alerta_umbral(self, repuesto: Repuesto, stock_disponible: int) -> None:
         self.alertas.append((repuesto.codigo, stock_disponible))
 
     def reserva_liberada(self, reserva: Reserva, repuesto: Repuesto, autorizada_por: str) -> None:
         self.liberaciones.append((reserva.codigo, autorizada_por))
+
+    def incidencia_resuelta(self, incidencia: Incidencia, maquina: Maquina) -> None:
+        self.resoluciones.append((incidencia.codigo, maquina.nombre, incidencia.resuelta_por))
 
 
 def _crear_base_si_no_existe(url: URL) -> None:

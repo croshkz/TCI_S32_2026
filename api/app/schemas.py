@@ -2,8 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.models import EstadoIncidencia, EstadoReserva, MovimientoStock, Rol, TipoMovimiento
-from app.services import EstadoStock
+from app.models import EstadoIncidencia, EstadoReserva, Incidencia, Maquina, MovimientoStock, Rol, TipoMovimiento, Turno
+from app.services import DetalleIncidencia, EstadoStock
 
 
 class ErrorRespuesta(BaseModel):
@@ -35,6 +35,74 @@ class LoginRespuesta(BaseModel):
 class IncidenciaRespuesta(BaseModel):
     id: str
     estado: EstadoIncidencia
+
+
+class IncidenciaResumen(IncidenciaRespuesta):
+    maquina: str
+    descripcion: str
+    creada_en: datetime
+
+    @classmethod
+    def desde(cls, incidencia: Incidencia, maquina: Maquina) -> "IncidenciaResumen":
+        return cls(
+            id=incidencia.codigo,
+            estado=incidencia.estado,
+            maquina=maquina.nombre,
+            descripcion=incidencia.descripcion,
+            creada_en=incidencia.creada_en,
+        )
+
+
+class RepuestoUsado(BaseModel):
+    repuesto_codigo: str
+    repuesto_nombre: str
+    cantidad: int
+    usuario: str
+    fecha: datetime
+
+
+class InformeResolucion(BaseModel):
+    texto: str
+    resuelta_por: str
+    resuelta_en: datetime
+
+
+class IncidenciaDetalle(IncidenciaResumen):
+    turno: Turno
+    reportada_por: str
+    repuestos_usados: list[RepuestoUsado]
+    informe: InformeResolucion | None
+
+    @classmethod
+    def desde_detalle(cls, detalle: DetalleIncidencia) -> "IncidenciaDetalle":
+        incidencia = detalle.incidencia
+        informe = None
+        if incidencia.informe_resolucion is not None:
+            informe = InformeResolucion(
+                texto=incidencia.informe_resolucion,
+                resuelta_por=incidencia.resuelta_por,
+                resuelta_en=incidencia.resuelta_en,
+            )
+        return cls(
+            **IncidenciaResumen.desde(incidencia, detalle.maquina).model_dump(),
+            turno=incidencia.turno,
+            reportada_por=incidencia.reportada_por,
+            repuestos_usados=[
+                RepuestoUsado(
+                    repuesto_codigo=repuesto.codigo,
+                    repuesto_nombre=repuesto.nombre,
+                    cantidad=linea.cantidad,
+                    usuario=linea.usuario,
+                    fecha=linea.fecha,
+                )
+                for linea, repuesto in detalle.usos
+            ],
+            informe=informe,
+        )
+
+
+class ResolucionCrear(BaseModel):
+    informe: str = Field(min_length=1, max_length=2000)
 
 
 class DestinoUso(BaseModel):

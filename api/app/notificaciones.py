@@ -3,7 +3,7 @@
 import logging
 from typing import Protocol
 
-from app.models import Repuesto, Reserva
+from app.models import Incidencia, Maquina, Repuesto, Reserva
 
 logger = logging.getLogger("planta.notificaciones")
 
@@ -12,6 +12,8 @@ class Notificador(Protocol):
     def alerta_umbral(self, repuesto: Repuesto, stock_disponible: int) -> None: ...
 
     def reserva_liberada(self, reserva: Reserva, repuesto: Repuesto, autorizada_por: str) -> None: ...
+
+    def incidencia_resuelta(self, incidencia: Incidencia, maquina: Maquina) -> None: ...
 
 
 class NotificadorLog:
@@ -30,6 +32,15 @@ class NotificadorLog:
             autorizada_por,
             reserva.cantidad,
             repuesto.codigo,
+        )
+
+    def incidencia_resuelta(self, incidencia: Incidencia, maquina: Maquina) -> None:
+        logger.warning(
+            "Incidencia %s de %s resuelta por %s: %s",
+            incidencia.codigo,
+            maquina.nombre,
+            incidencia.resuelta_por,
+            incidencia.informe_resolucion,
         )
 
 

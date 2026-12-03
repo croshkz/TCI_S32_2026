@@ -20,7 +20,7 @@ tags:
   - name: auth
     description: Login con JWT y usuario actual.
   - name: incidencias
-    description: Reporte de incidencias y paso a reparación.
+    description: Reporte de incidencias, paso a reparación y cierre con informe de resolución.
   - name: stock
     description: Consulta de repuestos, usos (RN-01, RN-02), recepciones (RN-08) y trazabilidad (RN-06).
   - name: reservas
@@ -83,6 +83,25 @@ paths:
         '401': { $ref: '#/components/responses/NoAutenticado' }
 
   /incidencias:
+    get:
+      tags: [incidencias]
+      operationId: listarIncidencias
+      summary: Lista las incidencias, opcionalmente filtradas por estado. Cualquier rol autenticado.
+      parameters:
+        - name: estado
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/EstadoIncidencia' }
+      responses:
+        '200':
+          description: Incidencias ordenadas por código.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/IncidenciaResumen' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '422': { $ref: '#/components/responses/DatosInvalidos' }
     post:
       tags: [incidencias]
       operationId: crearIncidencia
@@ -137,6 +156,58 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { codigo: TRANSICION_INVALIDA, mensaje: Solo una incidencia REPORTADA pasa a reparación. }
+
+  /incidencias/{codigo}:
+    get:
+      tags: [incidencias]
+      operationId: obtenerIncidencia
+      summary: Detalle de una incidencia con los repuestos usados y el informe de resolución. Cualquier rol autenticado.
+      parameters:
+        - $ref: '#/components/parameters/CodigoIncidencia'
+      responses:
+        '200':
+          description: Detalle de la incidencia.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncidenciaDetalle' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+
+  /incidencias/{codigo}/resolucion:
+    post:
+      tags: [incidencias]
+      operationId: resolverIncidencia
+      summary: Cierra una incidencia EN_REPARACION con su informe de resolución y avisa el cierre. Roles MANTENIMIENTO, ENCARGADO.
+      description: |
+        El informe queda guardado junto con quién y cuándo resolvió la incidencia. Una incidencia
+        RESUELTA deja de ser destino de uso: cualquier uso posterior se rechaza con `DESTINO_INVALIDO`.
+      parameters:
+        - $ref: '#/components/parameters/CodigoIncidencia'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResolucionPedido' }
+      responses:
+        '200':
+          description: Incidencia resuelta con su informe.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncidenciaDetalle' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/PermisoDenegado' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409':
+          description: La incidencia no está EN_REPARACION o el informe no describe el trabajo realizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                transicion:
+                  value: { codigo: TRANSICION_INVALIDA, mensaje: Solo una incidencia EN_REPARACION se puede resolver (estado actual RESUELTA). }
+                informe:
+                  value: { codigo: INFORME_REQUERIDO, mensaje: El informe de resolución debe describir el trabajo realizado (al menos 10 caracteres). }
+        '422': { $ref: '#/components/responses/DatosInvalidos' }
 
   /destinos-uso:
     get:
@@ -393,6 +464,11 @@ components:
       required: true
       description: Código QR o de barras del repuesto.
       schema: { type: string, example: REP-6204 }
+    CodigoIncidencia:
+      name: codigo
+      in: path
+      required: true
+      schema: { type: string, example: INC-0001 }
     CodigoReserva:
       name: codigo
       in: path
@@ -471,12 +547,73 @@ components:
         expira_en: { type: integer, description: Segundos hasta que vence el token., example: 28800 }
         usuario: { $ref: '#/components/schemas/Usuario' }
 
+    EstadoIncidencia:
+      type: string
+      enum: [REPORTADA, EN_REPARACION, RESUELTA]
+
     Incidencia:
       type: object
       required: [id, estado]
       properties:
         id: { type: string, example: INC-0003 }
         estado: { type: string, enum: [REPORTADA, EN_REPARACION, RESUELTA], example: REPORTADA }
+
+    IncidenciaResumen:
+      allOf:
+        - $ref: '#/components/schemas/Incidencia'
+        - type: object
+          required: [maquina, descripcion, creada_en]
+          properties:
+            maquina: { type: string, example: Caldera 2 }
+            descripcion: { type: string, example: La caldera pierde presión al arrancar. }
+            creada_en: { type: string, format: date-time, example: '2026-11-19T10:15:00Z' }
+
+    IncidenciaDetalle:
+      allOf:
+        - $ref: '#/components/schemas/IncidenciaResumen'
+        - type: object
+          required: [turno, reportada_por, repuestos_usados, informe]
+          properties:
+            turno: { $ref: '#/components/schemas/Turno' }
+            reportada_por: { type: string, example: Operario Demo }
+            repuestos_usados:
+              type: array
+              items: { $ref: '#/components/schemas/RepuestoUsado' }
+            informe:
+              type: object
+              nullable: true
+              description: Solo está presente cuando la incidencia está RESUELTA.
+              allOf:
+                - $ref: '#/components/schemas/InformeResolucion'
+
+    RepuestoUsado:
+      type: object
+      required: [repuesto_codigo, repuesto_nombre, cantidad, usuario, fecha]
+      properties:
+        repuesto_codigo: { type: string, example: REP-6204 }
+        repuesto_nombre: { type: string, example: Rodamiento 6204 }
+        cantidad: { type: integer, example: 2 }
+        usuario: { type: string, example: Mantenimiento Demo }
+        fecha: { type: string, format: date-time, example: '2026-11-19T11:02:00Z' }
+
+    InformeResolucion:
+      type: object
+      required: [texto, resuelta_por, resuelta_en]
+      properties:
+        texto: { type: string, example: Se reemplazó el rodamiento del motor y se verificó la presión. }
+        resuelta_por: { type: string, example: Mantenimiento Demo }
+        resuelta_en: { type: string, format: date-time, example: '2026-11-19T12:40:00Z' }
+
+    ResolucionPedido:
+      type: object
+      required: [informe]
+      properties:
+        informe:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Trabajo realizado. Debe tener al menos 10 caracteres útiles.
+          example: Se reemplazó el rodamiento del motor y se verificó la presión.
 
     Stock:
       type: object
