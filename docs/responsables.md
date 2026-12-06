@@ -18,7 +18,7 @@ La especificación completa de CU-01 está en [spec/EntregaM1.md](spec/EntregaM1
 | Caso de uso | Pendiente |
 | --- | --- |
 | CU-01 | Escaneo del código con la cámara (hoy se ingresa a mano). Consumo de reserva desde el uso (escenario 5a) y desafectación (7a). |
-| CU-02 | Aviso a destinatarios reales (hoy el adaptador escribe en el log, ver CR-04). |
+| CU-02 | Envío por correo real: los avisos de RN-09 ya se emiten con destinatarios por rol (CR-04), pero el adaptador por defecto escribe en el log. |
 | CU-03 | Delegación y supervisión de la carga (RN-08). |
 | CU-04 | Pantalla de reservas en el front. |
 | CU-05 | Alta de usuarios y cambio de contraseña. |

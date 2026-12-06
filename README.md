@@ -58,7 +58,7 @@ Al arrancar, el contenedor `api` aplica las migraciones (`alembic upgrade head`)
 Comandos útiles:
 
 ```bash
-docker compose logs -f api   # ver los avisos de alerta de stock y de reservas liberadas
+docker compose logs -f api   # ver los avisos de RN-09 (incidencias, cambios de parte, compras, resoluciones, umbral, reservas)
 docker compose down          # apagar, conservando los datos
 docker compose down -v       # apagar y BORRAR la base, para volver al estado inicial del seed
 ```
@@ -156,6 +156,7 @@ Los tests usan una base aparte (`planta_test`), que se crea sola y se vacía ant
 | [`test_rn08_recepcion.py`](api/tests/test_rn08_recepcion.py) | RN-08: alta de recepción de stock, actualización de lote y ubicación, remito, movimiento `ENTRADA` inmutable y restricción por rol. |
 | [`test_contrato.py`](api/tests/test_contrato.py) | El backend implementa exactamente las operaciones de `openapi.yaml`, ni más ni menos. |
 | [`test_compras.py`](api/tests/test_compras.py) | CR-01: tests unitarios de solicitudes de compra (`PENDIENTE`/`RECIBIDA`), validaciones y vínculo con recepciones de stock. |
+| [`test_rn09_notificaciones.py`](api/tests/test_rn09_notificaciones.py) | RN-09 / CR-04: incidencia reportada, cambio de parte, pedido de compra y resolución avisan con referencias y destinatarios por rol; una operación rechazada no avisa. |
 
 ### Front (Vitest + Testing Library)
 
@@ -201,7 +202,7 @@ En modo desarrollo, Vite reenvía `/api` a la API real en `localhost:8000`.
 
 ## Limitaciones conocidas
 
-- **Notificaciones:** las alertas de stock mínimo y los avisos de reserva liberada se escriben en el log de la API; todavía no se envían por correo. El envío está detrás de una interfaz (`Notificador`), así que se puede agregar sin tocar las reglas de negocio.
+- **Notificaciones:** los avisos de RN-09 (incidencia reportada, cambio de parte, pedido de compra, resolución, alerta de umbral y reserva liberada) se escriben en el log de la API con su evento y sus destinatarios por rol; todavía no se envían por correo. El envío está detrás de una interfaz (`Notificador`), así que un adaptador de correo se puede agregar sin tocar las reglas de negocio.
 - **Cuentas:** son las cuatro cuentas de demo del seed. No hay alta de usuarios ni cambio de contraseña desde la aplicación.
 - **Sesión:** el token dura 8 horas (un turno, configurable con `JWT_MINUTOS`) y no se renueva solo. Cuando vence, el front pide volver a ingresar. El token se guarda en `sessionStorage` y se borra al cerrar la pestaña.
 - **Front:** las pantallas cubren incidencias, seguimiento y resolución, uso de repuestos, solicitudes de compra y carga de stock. Las reservas todavía se operan desde la API.
