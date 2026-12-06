@@ -12,6 +12,8 @@ import SeguimientoIncidencia from './pages/SeguimientoIncidencia'
 import RegistrarUso from './pages/RegistrarUso'
 import CargarStock from './pages/CargarStock'
 import Compras from './pages/Compras'
+import Reservas from './pages/Reservas'
+import Panel from './pages/Panel'
 import Login from './pages/Login'
 
 const VISTAS = [
@@ -25,6 +27,8 @@ const VISTAS = [
   { id: 'uso-repuesto', etiqueta: 'Registrar uso', titulo: 'Registrar uso de repuesto', Componente: RegistrarUso },
   { id: 'compras', etiqueta: 'Compras', titulo: 'Solicitudes de Compra', Componente: Compras },
   { id: 'carga-stock', etiqueta: 'Cargar stock', titulo: 'Cargar stock', Componente: CargarStock },
+  { id: 'reservas', etiqueta: 'Reservas', titulo: 'Reservas de mantenimiento preventivo', Componente: Reservas },
+  { id: 'panel', etiqueta: 'Panel', titulo: 'Panel de Gerencia', Componente: Panel },
 ] as const
 
 type EstadoServicio = 'verificando' | 'ok' | 'caido'
