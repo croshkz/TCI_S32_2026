@@ -41,6 +41,9 @@ class TipoMovimiento(StrEnum):
     LIBERACION = "liberacion"
     CONSUMO = "consumo"
 
+class EstadoCompra(StrEnum):
+    PENDIENTE = "PENDIENTE"
+    RECIBIDA = "RECIBIDA"
 
 class Maquina(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
@@ -143,6 +146,7 @@ class Recepcion(SQLModel, table=True):
     remito_ruta: str | None = None
     usuario: str
     fecha: datetime = Field(default_factory=ahora)
+    compra_id: int | None = Field(default=None, foreign_key="compra.id", index=True)
 
 
 class MovimientoStock(SQLModel, table=True):
@@ -164,3 +168,26 @@ class Cuenta(SQLModel, table=True):
     rol: Rol
     password_hash: str
     activa: bool = True
+
+class Compra(SQLModel, table=True):
+    __table_args__ = (
+        CheckConstraint("cantidad >= 1", name="ck_compra_cantidad_positiva"),
+        CheckConstraint(
+            "estado <> 'RECIBIDA' OR (recibida_por IS NOT NULL AND recibida_en IS NOT NULL)",
+            name="ck_compra_recibida_con_cierre",
+        ),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    repuesto_id: int = Field(foreign_key="repuesto.id", index=True)
+    cantidad: int
+    motivo: str | None = None
+    estado: EstadoCompra = EstadoCompra.PENDIENTE
+    solicitada_por: str
+    creada_en: datetime = Field(default_factory=ahora)
+    recibida_por: str | None = None
+    recibida_en: datetime | None = None
+
+    @property
+    def codigo(self) -> str:
+        return f"CMP-{self.id:04d}"

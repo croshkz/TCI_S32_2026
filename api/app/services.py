@@ -7,6 +7,8 @@ from sqlmodel import Session
 from app.auth import Usuario, crear_token
 from app.errores import CredencialesInvalidas, NoEncontrado, PermisoDenegado, ReglaDeNegocio
 from app.models import (
+    Compra,
+    EstadoCompra,
     EstadoIncidencia,
     EstadoReserva,
     FotoIncidencia,
@@ -24,6 +26,7 @@ from app.models import (
 )
 from app.notificaciones import Notificador
 from app.repositories import (
+    CompraRepository,
     CuentaRepository,
     IncidenciaRepository,
     MaquinaRepository,
@@ -91,6 +94,7 @@ class StockService:
         self.incidencias = IncidenciaRepository(session)
         self.ubicaciones = UbicacionRepository(session)
         self.movimientos = MovimientoRepository(session)
+        self.compras = CompraRepository(session)
 
     def consultar(self, codigo: str) -> EstadoStock:
         repuesto = self._repuesto(codigo)
@@ -145,11 +149,14 @@ class StockService:
         ubicacion_codigo: str,
         remito_ruta: str | None,
         usuario: Usuario,
+        compra_codigo: str | None = None,
     ) -> EstadoStock:
         validar_cantidad(cantidad)
         repuesto = self._repuesto(codigo, bloquear=True)
         if self.ubicaciones.obtener(ubicacion_codigo) is None:
             raise NoEncontrado(f"No existe la ubicación {ubicacion_codigo}.")
+
+        compra = self._compra_pendiente(compra_codigo, repuesto) if compra_codigo else None
 
         # RN-08: al recibir una compra se carga el stock físico y su ubicación.
         repuesto.stock_fisico += cantidad
@@ -157,6 +164,7 @@ class StockService:
         repuesto.ubicacion_codigo = ubicacion_codigo
         recepcion = Recepcion(
             repuesto_id=repuesto.id,
+            compra_id=compra.id if compra is not None else None,
             lote=lote,
             cantidad=cantidad,
             ubicacion_codigo=ubicacion_codigo,
@@ -164,17 +172,41 @@ class StockService:
             usuario=usuario.nombre,
         )
         self.repuestos.agregar(repuesto, recepcion)
+        if compra is not None:
+            compra.estado = EstadoCompra.RECIBIDA
+            compra.recibida_por = usuario.nombre
+            compra.recibida_en = ahora()
+            self.compras.agregar(compra)
+
+        referencia = f"REC-{recepcion.id:04d}" if compra is None else f"REC-{recepcion.id:04d} ({compra.codigo})"
         self.repuestos.agregar(
             MovimientoStock(
                 repuesto_id=repuesto.id,
                 tipo=TipoMovimiento.ENTRADA,
                 cantidad=cantidad,
-                referencia=f"REC-{recepcion.id:04d}",
+                referencia=referencia,
                 usuario=usuario.nombre,
             )
         )
         self.session.commit()
         return EstadoStock(repuesto, self.repuestos.stock_reservado(repuesto.id))
+
+    def _compra_pendiente(self, codigo: str, repuesto: Repuesto) -> Compra:
+        compra_id = parsear_codigo(codigo, "CMP")
+        compra = self.compras.obtener(compra_id, bloquear=True) if compra_id is not None else None
+        if compra is None:
+            raise NoEncontrado(f"No existe la compra {codigo}.")
+        if compra.repuesto_id != repuesto.id:
+            raise ReglaDeNegocio(
+                "COMPRA_REPUESTO_DISTINTO",
+                f"La compra {codigo} corresponde a otro repuesto.",
+            )
+        if compra.estado != EstadoCompra.PENDIENTE:
+            raise ReglaDeNegocio(
+                "COMPRA_YA_RECIBIDA",
+                f"La compra {codigo} ya fue recibida.",
+            )
+        return compra
 
     def _estado_con_alerta(self, repuesto: Repuesto, reservado: int) -> EstadoStock:
         # RN-02: se alerta cuando stock disponible <= umbral mínimo.
@@ -402,3 +434,32 @@ class AuthService:
             token=crear_token(cuenta.usuario, cuenta.nombre, cuenta.rol),
             usuario=Usuario(cuenta.nombre, cuenta.rol),
         )
+
+class CompraService:
+    def __init__(self, session: Session, notificador: Notificador) -> None:
+        self.session = session
+        self.notificador = notificador
+        self.repuestos = RepuestoRepository(session)
+        self.compras = CompraRepository(session)
+
+    def solicitar(
+        self, codigo_repuesto: str, cantidad: int, motivo: str | None, usuario: Usuario
+    ) -> tuple[Compra, Repuesto]:
+        validar_cantidad(cantidad)
+        repuesto = self.repuestos.obtener_por_codigo(codigo_repuesto)
+        if repuesto is None:
+            raise NoEncontrado(f"No existe un repuesto con código {codigo_repuesto}.")
+
+        motivo_limpio = motivo.strip() if motivo and motivo.strip() else None
+        compra = Compra(
+            repuesto_id=repuesto.id,
+            cantidad=cantidad,
+            motivo=motivo_limpio,
+            solicitada_por=usuario.nombre,
+        )
+        self.compras.agregar(compra)
+        self.session.commit()
+        return compra, repuesto
+
+    def listar(self, estado: EstadoCompra | None = None) -> list[tuple[Compra, Repuesto]]:
+        return list(self.compras.listar(estado))

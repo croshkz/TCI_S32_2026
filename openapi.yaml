@@ -25,6 +25,8 @@ tags:
     description: Consulta de repuestos, usos (RN-01, RN-02), recepciones (RN-08) y trazabilidad (RN-06).
   - name: reservas
     description: Reservas para mantenimiento preventivo (RN-05, RN-10).
+  - name: compras
+    description: Solicitudes de compra de repuestos y cierre al recibir stock (RN-08).
 
 paths:
   /health:
@@ -253,8 +255,8 @@ paths:
       summary: Historial de movimientos de un repuesto, del más antiguo al más reciente (RN-06)
       description: |
         Reconstruye la historia interna del repuesto: recepciones (`entrada`), usos en incidencias (`consumo`),
-        reservas y liberaciones. `referencia` indica el origen: `REC-xxxx` (recepción), `INC-xxxx` (incidencia)
-        o `RES-xxxx` (reserva). Los pedidos de compra todavía no están implementados.
+        reservas y liberaciones. `referencia` indica el origen: `REC-xxxx` (recepción), `REC-xxxx (CMP-xxxx)`
+        (recepción vinculada a compra), `INC-xxxx` (incidencia) o `RES-xxxx` (reserva).
       parameters:
         - $ref: '#/components/parameters/Codigo'
       responses:
@@ -321,7 +323,7 @@ paths:
       summary: Carga stock recibido con lote y ubicación (RN-08). Roles MANTENIMIENTO, ENCARGADO.
       parameters:
         - $ref: '#/components/parameters/Codigo'
-      requestBody:
+      requestBody: 
         required: true
         content:
           multipart/form-data:
@@ -333,6 +335,7 @@ paths:
                 cantidad: { type: integer, minimum: 1, example: 1 }
                 ubicacion: { type: string, example: A-03-12 }
                 remito: { type: string, format: binary, description: Imagen o PDF del remito del proveedor. }
+                compra_id: { type: string, example: CMP-0001, description: Código opcional de una compra pendiente que se cierra con esta recepción. }
       responses:
         '201':
           description: Stock cargado.
@@ -344,6 +347,12 @@ paths:
         '403': { $ref: '#/components/responses/PermisoDenegado' }
         '404': { $ref: '#/components/responses/NoEncontrado' }
         '422': { $ref: '#/components/responses/DatosInvalidos' }
+        '409':
+          description: La compra indicada no corresponde al repuesto o ya fue recibida.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { codigo: COMPRA_YA_RECIBIDA, mensaje: La compra CMP-0001 ya fue recibida. }
 
   /ubicaciones:
     get:
@@ -450,6 +459,46 @@ paths:
         '403': { $ref: '#/components/responses/PermisoDenegado' }
         '404': { $ref: '#/components/responses/NoEncontrado' }
         '409': { $ref: '#/components/responses/ReservaNoActiva' }
+
+  /compras:
+    get:
+      tags: [compras]
+      operationId: listarCompras
+      summary: Lista las solicitudes de compra, opcionalmente filtradas por estado. Cualquier rol autenticado.
+      parameters:
+        - name: estado
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/EstadoCompra' }
+      responses:
+        '200':
+          description: Solicitudes de compra ordenadas de más reciente a más antigua.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Compra' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '422': { $ref: '#/components/responses/DatosInvalidos' }
+    post:
+      tags: [compras]
+      operationId: solicitarCompra
+      summary: Registra una solicitud de compra de un repuesto (nace PENDIENTE). Roles MANTENIMIENTO, ENCARGADO.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompraCrear' }
+      responses:
+        '201':
+          description: Solicitud de compra creada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Compra' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/PermisoDenegado' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '422': { $ref: '#/components/responses/DatosInvalidos' }
 
 components:
   securitySchemes:
@@ -667,3 +716,40 @@ components:
         reserva: { id: RES-0001, repuesto_codigo: REP-6204, cantidad: 4, motivo: Preventivo mensual Caldera 2, estado: ACTIVA }
         stock: { stock_fisico: 12, stock_reservado: 4, stock_disponible: 8 }
         alerta_umbral: false
+
+    EstadoCompra:
+      type: string
+      enum: [PENDIENTE, RECIBIDA]
+
+    CompraCrear:
+      type: object
+      required: [repuesto_codigo, cantidad]
+      properties:
+        repuesto_codigo: { type: string, example: REP-6204 }
+        cantidad: { type: integer, minimum: 1, example: 10 }
+        motivo: { type: string, maxLength: 500, nullable: true, example: Reposición para mantenimiento preventivo }
+
+    Compra:
+      type: object
+      required:
+        - id
+        - repuesto_codigo
+        - repuesto_nombre
+        - cantidad
+        - motivo
+        - estado
+        - solicitada_por
+        - creada_en
+        - recibida_por
+        - recibida_en
+      properties:
+        id: { type: string, example: CMP-0001 }
+        repuesto_codigo: { type: string, example: REP-6204 }
+        repuesto_nombre: { type: string, example: Rodamiento 6204 }
+        cantidad: { type: integer, example: 10 }
+        motivo: { type: string, nullable: true, example: Reposición para mantenimiento preventivo }
+        estado: { $ref: '#/components/schemas/EstadoCompra' }
+        solicitada_por: { type: string, example: Mantenimiento Demo }
+        creada_en: { type: string, format: date-time, example: '2026-12-06T13:45:00Z' }
+        recibida_por: { type: string, nullable: true, example: null }
+        recibida_en: { type: string, format: date-time, nullable: true, example: null }

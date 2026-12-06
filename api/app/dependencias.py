@@ -3,7 +3,7 @@ from sqlmodel import Session
 
 from app.db import get_session
 from app.notificaciones import Notificador, get_notificador
-from app.services import AuthService, IncidenciaService, ReservaService, StockService
+from app.services import AuthService, CompraService, IncidenciaService, ReservaService, StockService
 
 
 def stock_service(
@@ -29,3 +29,9 @@ def reserva_service(
 
 def auth_service(session: Session = Depends(get_session)) -> AuthService:
     return AuthService(session)
+
+def compra_service(
+    session: Session = Depends(get_session),
+    notificador: Notificador = Depends(get_notificador),
+) -> CompraService:
+    return CompraService(session, notificador)
