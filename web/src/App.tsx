@@ -11,6 +11,7 @@ import Incidencia from './pages/Incidencia'
 import SeguimientoIncidencia from './pages/SeguimientoIncidencia'
 import RegistrarUso from './pages/RegistrarUso'
 import CargarStock from './pages/CargarStock'
+import Compras from './pages/Compras'
 import Login from './pages/Login'
 
 const VISTAS = [
@@ -22,6 +23,7 @@ const VISTAS = [
     Componente: SeguimientoIncidencia,
   },
   { id: 'uso-repuesto', etiqueta: 'Registrar uso', titulo: 'Registrar uso de repuesto', Componente: RegistrarUso },
+  { id: 'compras', etiqueta: 'Compras', titulo: 'Solicitudes de Compra', Componente: Compras },
   { id: 'carga-stock', etiqueta: 'Cargar stock', titulo: 'Cargar stock', Componente: CargarStock },
 ] as const
 

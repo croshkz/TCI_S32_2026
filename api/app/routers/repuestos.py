@@ -51,12 +51,15 @@ def registrar_recepcion(
     lote: str = Form(min_length=1),
     cantidad: int = Form(ge=1),
     ubicacion: str = Form(),
+    compra_id: str | None = Form(default=None),
     remito: UploadFile | None = File(default=None),
     usuario: Usuario = Depends(requiere_rol(Rol.MANTENIMIENTO, Rol.ENCARGADO)),
     servicio: StockService = Depends(stock_service),
 ) -> StockRespuesta:
     ruta = guardar_archivo(remito, "remitos") if remito and remito.filename else None
-    return StockRespuesta.desde(servicio.registrar_recepcion(codigo, lote, cantidad, ubicacion, ruta, usuario))
+    return StockRespuesta.desde(
+        servicio.registrar_recepcion(codigo, lote, cantidad, ubicacion, ruta, usuario, compra_codigo=compra_id)
+    )
 
 
 @router.get("/ubicaciones", response_model=list[str])

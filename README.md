@@ -79,7 +79,7 @@ Todas usan la contraseña **`planta2026`**.
 | Usuario | Rol | Puede |
 | --- | --- | --- |
 | `operario` | Operario | Reportar incidencias. |
-| `mantenimiento` | Mantenimiento | Lo anterior, más pasar incidencias a reparación, registrar uso de repuestos, cargar stock, reservar y ejecutar reservas. |
+| `mantenimiento` | Mantenimiento | Lo anterior, más pasar incidencias a reparación, registrar uso de repuestos, solicitar compras, cargar stock, reservar y ejecutar reservas. |
 | `encargado` | Encargado | Todo lo de Mantenimiento, más **liberar reservas** (RN-05). |
 | `gerencia` | Consulta | Solo consultar. |
 
@@ -109,6 +109,7 @@ Los números suponen la base recién creada. Si ya la usaste, corré `docker com
 5. **Cargar stock recibido.** En **Cargar stock**, con `REP-6204` cargado, completá lote `L-2026-045`, cantidad 10, ubicación `A-03-12` y tocá **Cargar stock**. Aparece "Stock cargado. Stock resultante: 15".
 6. **Pasar la incidencia nueva a reparación.** En **Seguimiento**, elegí `INC-0003 · Banda 3 · Reportada` y tocá **Iniciar reparación**. A partir de ahí `INC-0003` aparece como destino válido en **Registrar uso**.
 7. **Resolver con informe (CU-02).** En **Seguimiento**, con `INC-0003` elegida, escribí el informe "Se realineó la banda y se ajustaron los rodillos." y tocá **Resolver incidencia**. Aparece "Incidencia INC-0003 resuelta por Mantenimiento Demo. Ya no admite usos de repuestos.", el aviso de cierre queda en `docker compose logs api` e `INC-0003` deja de figurar como destino en **Registrar uso**. El botón no se habilita con un informe de menos de 10 caracteres.
+8. **Solicitar compra y vincularla en la recepción (CR-01).** En **Compras**, con `REP-6204` cargado, ingresá cantidad 5, motivo "Reposición preventivo" y tocá **Solicitar compra**. Se crea `CMP-0001` en estado `Pendiente`. Luego en **Cargar stock**, seleccioná `CMP-0001 · 5 u.` en *Compra pendiente asociada*, completá lote `L-2026-046` y ubicación `A-03-12`, y tocá **Cargar stock**. Al volver a **Compras**, `CMP-0001` figura como `Recibida` y el movimiento queda registrado con referencia `REC-0002 (CMP-0001)`.
 
 ### Parte 2: reservas en Swagger (http://localhost:8080/docs)
 
@@ -154,6 +155,7 @@ Los tests usan una base aparte (`planta_test`), que se crea sola y se vacía ant
 | [`test_incidencias.py`](api/tests/test_incidencias.py) | Flujo de incidencias: reporte con foto, máquina inexistente, permisos, paso a reparación y transición inválida. |
 | [`test_rn08_recepcion.py`](api/tests/test_rn08_recepcion.py) | RN-08: alta de recepción de stock, actualización de lote y ubicación, remito, movimiento `ENTRADA` inmutable y restricción por rol. |
 | [`test_contrato.py`](api/tests/test_contrato.py) | El backend implementa exactamente las operaciones de `openapi.yaml`, ni más ni menos. |
+| [`test_compras.py`](api/tests/test_compras.py) | CR-01: tests unitarios de solicitudes de compra (`PENDIENTE`/`RECIBIDA`), validaciones y vínculo con recepciones de stock. |
 
 ### Front (Vitest + Testing Library)
 
@@ -202,7 +204,7 @@ En modo desarrollo, Vite reenvía `/api` a la API real en `localhost:8000`.
 - **Notificaciones:** las alertas de stock mínimo y los avisos de reserva liberada se escriben en el log de la API; todavía no se envían por correo. El envío está detrás de una interfaz (`Notificador`), así que se puede agregar sin tocar las reglas de negocio.
 - **Cuentas:** son las cuatro cuentas de demo del seed. No hay alta de usuarios ni cambio de contraseña desde la aplicación.
 - **Sesión:** el token dura 8 horas (un turno, configurable con `JWT_MINUTOS`) y no se renueva solo. Cuando vence, el front pide volver a ingresar. El token se guarda en `sessionStorage` y se borra al cerrar la pestaña.
-- **Front:** las pantallas cubren incidencias, uso de repuestos y carga de stock. El paso de una incidencia a reparación y las reservas se operan desde la API.
+- **Front:** las pantallas cubren incidencias, seguimiento y resolución, uso de repuestos, solicitudes de compra y carga de stock. Las reservas todavía se operan desde la API.
 - **Escaneo:** el CU-01 prevé escanear el código del envase con la cámara; por ahora el código se ingresa a mano.
 
 ## Estructura del repositorio

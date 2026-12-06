@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.models import EstadoIncidencia, EstadoReserva, Incidencia, Maquina, MovimientoStock, Rol, TipoMovimiento, Turno
+from app.models import EstadoCompra, EstadoIncidencia, EstadoReserva, Incidencia, Maquina, MovimientoStock, Rol, TipoMovimiento, Turno
 from app.services import DetalleIncidencia, EstadoStock
 
 
@@ -193,3 +193,21 @@ class ReservaOperacionRespuesta(BaseModel):
     reserva: ReservaRespuesta
     stock: StockRespuesta
     alerta_umbral: bool
+
+class CompraCrear(BaseModel):
+    repuesto_codigo: str
+    cantidad: int = Field(ge=1)
+    motivo: str | None = Field(default=None, max_length=500)
+
+
+class CompraRespuesta(BaseModel):
+    id: str
+    repuesto_codigo: str
+    repuesto_nombre: str
+    cantidad: int
+    motivo: str | None
+    estado: EstadoCompra
+    solicitada_por: str
+    creada_en: datetime
+    recibida_por: str | None
+    recibida_en: datetime | None

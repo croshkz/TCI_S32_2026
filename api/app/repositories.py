@@ -4,6 +4,8 @@ from sqlalchemy import func
 from sqlmodel import Session, SQLModel, select
 
 from app.models import (
+    Compra,
+    EstadoCompra,
     Cuenta,
     EstadoIncidencia,
     EstadoReserva,
@@ -120,3 +122,16 @@ class ReservaRepository(Repositorio):
 class CuentaRepository(Repositorio):
     def obtener_por_usuario(self, usuario: str) -> Cuenta | None:
         return self.session.exec(select(Cuenta).where(Cuenta.usuario == usuario)).first()
+
+class CompraRepository(Repositorio):
+    def obtener(self, compra_id: int, *, bloquear: bool = False) -> Compra | None:
+        consulta = select(Compra).where(Compra.id == compra_id)
+        if bloquear:
+            consulta = consulta.with_for_update().execution_options(populate_existing=True)
+        return self.session.exec(consulta).first()
+
+    def listar(self, estado: EstadoCompra | None = None) -> Sequence[tuple[Compra, Repuesto]]:
+        consulta = select(Compra, Repuesto).join(Repuesto, Repuesto.id == Compra.repuesto_id)
+        if estado is not None:
+            consulta = consulta.where(Compra.estado == estado)
+        return self.session.exec(consulta.order_by(Compra.id.desc())).all()

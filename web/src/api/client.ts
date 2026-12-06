@@ -8,6 +8,8 @@ export type DestinoUso =
   paths['/destinos-uso']['get']['responses'][200]['content']['application/json'][number]
 export type IncidenciaResumen = components['schemas']['IncidenciaResumen']
 export type IncidenciaDetalle = components['schemas']['IncidenciaDetalle']
+export type Compra = components['schemas']['Compra']
+export type EstadoCompra = components['schemas']['EstadoCompra']
 export type ApiError = components['schemas']['Error']
 
 type Health = paths['/health']['get']['responses'][200]['content']['application/json']
