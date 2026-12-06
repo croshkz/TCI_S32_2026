@@ -172,8 +172,8 @@ export interface paths {
         /**
          * Historial de movimientos de un repuesto, del más antiguo al más reciente (RN-06)
          * @description Reconstruye la historia interna del repuesto: recepciones (`entrada`), usos en incidencias (`consumo`),
-         *     reservas y liberaciones. `referencia` indica el origen: `REC-xxxx` (recepción), `INC-xxxx` (incidencia)
-         *     o `RES-xxxx` (reserva). Los pedidos de compra todavía no están implementados.
+         *     reservas y liberaciones. `referencia` indica el origen: `REC-xxxx` (recepción), `REC-xxxx (CMP-xxxx)`
+         *     (recepción vinculada a compra), `INC-xxxx` (incidencia) o `RES-xxxx` (reserva).
          */
         get: operations["listarMovimientos"];
         put?: never;
@@ -281,6 +281,24 @@ export interface paths {
         put?: never;
         /** Ejecuta el preventivo, descuenta stock físico y libera la reserva en una transacción (RN-10). Roles MANTENIMIENTO, ENCARGADO. */
         post: operations["ejecutarReserva"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista las solicitudes de compra, opcionalmente filtradas por estado. Cualquier rol autenticado. */
+        get: operations["listarCompras"];
+        put?: never;
+        /** Registra una solicitud de compra de un repuesto (nace PENDIENTE). Roles MANTENIMIENTO, ENCARGADO. */
+        post: operations["solicitarCompra"];
         delete?: never;
         options?: never;
         head?: never;
@@ -469,6 +487,43 @@ export interface components {
             stock: components["schemas"]["Stock"];
             /** @example false */
             alerta_umbral: boolean;
+        };
+        /** @enum {string} */
+        EstadoCompra: "PENDIENTE" | "RECIBIDA";
+        CompraCrear: {
+            /** @example REP-6204 */
+            repuesto_codigo: string;
+            /** @example 10 */
+            cantidad: number;
+            /** @example Reposición para mantenimiento preventivo */
+            motivo?: string | null;
+        };
+        Compra: {
+            /** @example CMP-0001 */
+            id: string;
+            /** @example REP-6204 */
+            repuesto_codigo: string;
+            /** @example Rodamiento 6204 */
+            repuesto_nombre: string;
+            /** @example 10 */
+            cantidad: number;
+            /** @example Reposición para mantenimiento preventivo */
+            motivo: string | null;
+            estado: components["schemas"]["EstadoCompra"];
+            /** @example Mantenimiento Demo */
+            solicitada_por: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-06T13:45:00Z
+             */
+            creada_en: string;
+            /** @example null */
+            recibida_por: string | null;
+            /**
+             * Format: date-time
+             * @example null
+             */
+            recibida_en: string | null;
         };
     };
     responses: {
@@ -996,6 +1051,11 @@ export interface operations {
                      * @description Imagen o PDF del remito del proveedor.
                      */
                     remito?: string;
+                    /**
+                     * @description Código opcional de una compra pendiente que se cierra con esta recepción.
+                     * @example CMP-0001
+                     */
+                    compra_id?: string;
                 };
             };
         };
@@ -1019,6 +1079,21 @@ export interface operations {
             401: components["responses"]["NoAutenticado"];
             403: components["responses"]["PermisoDenegado"];
             404: components["responses"]["NoEncontrado"];
+            /** @description La compra indicada no corresponde al repuesto o ya fue recibida. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "codigo": "COMPRA_YA_RECIBIDA",
+                     *       "mensaje": "La compra CMP-0001 ya fue recibida."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             422: components["responses"]["DatosInvalidos"];
         };
     };
@@ -1198,6 +1273,58 @@ export interface operations {
             403: components["responses"]["PermisoDenegado"];
             404: components["responses"]["NoEncontrado"];
             409: components["responses"]["ReservaNoActiva"];
+        };
+    };
+    listarCompras: {
+        parameters: {
+            query?: {
+                estado?: components["schemas"]["EstadoCompra"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Solicitudes de compra ordenadas de más reciente a más antigua. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Compra"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            422: components["responses"]["DatosInvalidos"];
+        };
+    };
+    solicitarCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompraCrear"];
+            };
+        };
+        responses: {
+            /** @description Solicitud de compra creada. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Compra"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["PermisoDenegado"];
+            404: components["responses"]["NoEncontrado"];
+            422: components["responses"]["DatosInvalidos"];
         };
     };
 }
