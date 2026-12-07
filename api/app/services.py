@@ -139,6 +139,7 @@ class StockService:
             ),
         )
         self.session.commit()
+        self.notificador.cambio_de_parte(incidencia, repuesto, cantidad, usuario.nombre)
         return self._estado_con_alerta(repuesto, reservado)
 
     def registrar_recepcion(
@@ -266,6 +267,7 @@ class IncidenciaService:
         self.incidencias.agregar(incidencia)
         self.incidencias.agregar(*(FotoIncidencia(incidencia_id=incidencia.id, ruta=ruta) for ruta in fotos))
         self.session.commit()
+        self.notificador.incidencia_reportada(incidencia, maquina)
         return incidencia
 
     def iniciar_reparacion(self, codigo: str) -> Incidencia:
@@ -459,6 +461,7 @@ class CompraService:
         )
         self.compras.agregar(compra)
         self.session.commit()
+        self.notificador.compra_solicitada(compra, repuesto)
         return compra, repuesto
 
     def listar(self, estado: EstadoCompra | None = None) -> list[tuple[Compra, Repuesto]]:
