@@ -157,6 +157,7 @@ Los tests usan una base aparte (`planta_test`), que se crea sola y se vacía ant
 | [`test_contrato.py`](api/tests/test_contrato.py) | El backend implementa exactamente las operaciones de `openapi.yaml`, ni más ni menos. |
 | [`test_compras.py`](api/tests/test_compras.py) | CR-01: tests unitarios de solicitudes de compra (`PENDIENTE`/`RECIBIDA`), validaciones y vínculo con recepciones de stock. |
 | [`test_rn09_notificaciones.py`](api/tests/test_rn09_notificaciones.py) | RN-09 / CR-04: incidencia reportada, cambio de parte, pedido de compra y resolución avisan con referencias y destinatarios por rol; una operación rechazada no avisa. |
+| [`test_rn10_concurrencia.py`](api/tests/test_rn10_concurrencia.py) | CR-06: tests de integración en PostgreSQL para competencia por última unidad, rollback ante fallo intermedio en RN-10 y ejecución concurrente/repetida. |
 
 ### Front (Vitest + Testing Library)
 
