@@ -83,7 +83,7 @@ Al recibir una compra, se carga el stock físico y su ubicación; la tarea puede
 
 #### RN-09 — Notificación por correo
 
-Se notifican por correo: incidentes, cambios de parte, solicitudes de compra, informes de resolución y alertas de umbral. (Implementación vía puerto de notificación con adaptador falso por defecto, sección …)
+Se notifican por correo: incidentes, cambios de parte, solicitudes de compra, informes de resolución y alertas de umbral (implementado mediante un puerto de notificación con adaptador de registro en log por defecto; ver [ADR-0005](../adr/0005-notificaciones-por-puerto.md)).
 
 #### RN-10 — Consumo de reserva
 

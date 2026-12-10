@@ -98,7 +98,7 @@ El rol viaja firmado dentro del token JWT y la API lo verifica en cada request. 
 
 ## Flujo demo de punta a punta
 
-Los números suponen la base recién creada. Si ya la usaste, corré `docker compose down -v` y después `docker compose up --build`.
+El recorrido completo paso a paso (incluyendo las pantallas de **Reservas** y **Panel** de CR-05) está en el [Manual de usuario](docs/manual_usuario.md#5-recorrido-por-los-casos-de-uso). A continuación se resume una demo rápida sobre la base recién creada (si ya la usaste, corré `docker compose down -v` y después `docker compose up --build`).
 
 ### Parte 1: en la aplicación web (http://localhost:8080)
 
@@ -111,9 +111,9 @@ Los números suponen la base recién creada. Si ya la usaste, corré `docker com
 7. **Resolver con informe (CU-02).** En **Seguimiento**, con `INC-0003` elegida, escribí el informe "Se realineó la banda y se ajustaron los rodillos." y tocá **Resolver incidencia**. Aparece "Incidencia INC-0003 resuelta por Mantenimiento Demo. Ya no admite usos de repuestos.", el aviso de cierre queda en `docker compose logs api` e `INC-0003` deja de figurar como destino en **Registrar uso**. El botón no se habilita con un informe de menos de 10 caracteres.
 8. **Solicitar compra y vincularla en la recepción (CR-01).** En **Compras**, con `REP-6204` cargado, ingresá cantidad 5, motivo "Reposición preventivo" y tocá **Solicitar compra**. Se crea `CMP-0001` en estado `Pendiente`. Luego en **Cargar stock**, seleccioná `CMP-0001 · 5 u.` en *Compra pendiente asociada*, completá lote `L-2026-046` y ubicación `A-03-12`, y tocá **Cargar stock**. Al volver a **Compras**, `CMP-0001` figura como `Recibida` y el movimiento queda registrado con referencia `REC-0002 (CMP-0001)`.
 
-### Parte 2: reservas en Swagger (http://localhost:8080/docs)
+### Parte 2: reservas y consultas por API en Swagger (http://localhost:8080/docs)
 
-Las reservas todavía no tienen pantalla en el front; se prueban desde Swagger.
+Las reservas también pueden operarse desde la pantalla **Reservas** de la web (ver [Manual de usuario](docs/manual_usuario.md#56-reservar-para-un-preventivo-y-ejecutar-la-reserva-cu-04)); a continuación se muestra cómo probarlas directo contra la API junto con las consultas que no tienen pantalla en el front:
 
 1. Ejecutá `POST /auth/login` con `{"usuario": "mantenimiento", "password": "planta2026"}`, copiá el `access_token`, tocá **Authorize** y pegalo.
 2. **Reservar (RN-05).** `POST /reservas` con `{"repuesto_codigo": "REP-6204", "cantidad": 10, "motivo": "Preventivo caldera"}`. Responde físico 15, reservado 10, disponible 5, y genera la alerta de umbral.
