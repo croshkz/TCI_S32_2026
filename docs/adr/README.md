@@ -13,6 +13,7 @@ El responsable de cada ADR lo mantiene al día y revisa los PR que tocan esa dec
 | [0005](0005-notificaciones-por-puerto.md) | Notificaciones detrás de un puerto, con adaptador de log | Aceptado | Nahuel Hernández Ulanio |
 | [0006](0006-nginx-punto-unico-de-entrada.md) | Nginx como punto único de entrada | Aceptado | Nahuel Hernández Ulanio |
 | [0007](0007-trazabilidad-por-movimientos.md) | Trazabilidad a partir de movimientos de stock inmutables | Aceptado | Cristian Hrynkiewicz |
+| [0008](0008-lectura-de-codigos-en-el-navegador.md) | Lectura de códigos QR y de barras en el navegador con ZXing | Propuesto | A definir |
 
 ## Plantilla
 

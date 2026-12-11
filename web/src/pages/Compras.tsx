@@ -7,6 +7,7 @@ import {
   type EstadoCompra,
 } from '../api/client'
 import { useRepuesto } from '../api/useRepuesto'
+import CampoCodigo from '../escaner/CampoCodigo'
 
 const CODIGO_INICIAL = 'REP-6204'
 const ROLES_QUE_SOLICITAN = new Set(['MANTENIMIENTO', 'ENCARGADO'])
@@ -78,22 +79,17 @@ export default function Compras() {
     <section className="vista">
       {puedeSolicitar ? (
         <form onSubmit={solicitar}>
-          <div className="campo">
-            <label htmlFor="compra-codigo-repuesto">Código del repuesto</label>
-            <div className="input-con-boton">
-              <input
-                type="text"
-                id="compra-codigo-repuesto"
-                placeholder="Código QR o de barras"
-                value={codigo}
-                onChange={(evento) => setCodigo(evento.target.value)}
-                required
-              />
-              <button type="button" className="btn-secundario" onClick={() => buscar(codigo)}>
-                Buscar
-              </button>
-            </div>
-          </div>
+          <CampoCodigo
+            id="compra-codigo-repuesto"
+            etiqueta="Código del repuesto"
+            valor={codigo}
+            onCambio={setCodigo}
+            onBuscar={buscar}
+            onEscaneado={(leido) => {
+              setCodigo(leido)
+              buscar(leido)
+            }}
+          />
 
           <div className="campo">
             <span className="etiqueta">Datos del repuesto</span>

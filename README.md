@@ -103,7 +103,7 @@ El recorrido completo paso a paso (incluyendo las pantallas de **Reservas** y **
 ### Parte 1: en la aplicación web (http://localhost:8080)
 
 1. **Reportar una falla.** Ingresá como `operario`. En **Incidencia**, escribí el código de máquina `MAQ-0003` (Banda 3) y la descripción "Banda desalineada", y enviá. Se crea `INC-0003` en estado `REPORTADA`.
-2. **Registrar uso de un repuesto (CU-01, RN-01).** Salí e ingresá como `mantenimiento`. En **Registrar uso** ya viene cargado `REP-6204` (Rodamiento 6204) con stock disponible 12. Elegí el destino `INC-0001 · Caldera 2`, cantidad 3, y tocá **Registrar uso**. Aparece "Uso registrado. Stock resultante: 9", sin alerta.
+2. **Registrar uso de un repuesto (CU-01, RN-01).** Salí e ingresá como `mantenimiento`. En **Registrar uso** ya viene cargado `REP-6204` (Rodamiento 6204) con stock disponible 12. Para probar el lector, tocá **Escanear** y apuntá la cámara a la etiqueta de `REP-0100` en [docs/etiquetas.md](docs/etiquetas.md): el campo pasa a `REP-0100` y aparece la Correa dentada HTD 8M. Volvé a escanear `REP-6204` (o escribilo y tocá **Buscar**) antes de seguir. Elegí el destino `INC-0001 · Caldera 2`, cantidad 3, y tocá **Registrar uso**. Aparece "Uso registrado. Stock resultante: 9", sin alerta.
 3. **Alerta de stock mínimo (RN-02).** Registrá otro uso, cantidad 4. El stock queda en 5, igual al mínimo, y aparece el aviso "El stock llegó al mínimo. El repuesto pasa a la lista de compras.". La alerta también queda en `docker compose logs api`.
 4. **Stock insuficiente.** Intentá usar 20 unidades. Aparece "La cantidad supera el stock disponible (5)." y el stock no cambia.
 5. **Cargar stock recibido.** En **Cargar stock**, con `REP-6204` cargado, completá lote `L-2026-045`, cantidad 10, ubicación `A-03-12` y tocá **Cargar stock**. Aparece "Stock cargado. Stock resultante: 15".
@@ -111,6 +111,15 @@ El recorrido completo paso a paso (incluyendo las pantallas de **Reservas** y **
 7. **Resolver con informe (CU-02).** En **Seguimiento**, con `INC-0003` elegida, escribí el informe "Se realineó la banda y se ajustaron los rodillos." y tocá **Resolver incidencia**. Aparece "Incidencia INC-0003 resuelta por Mantenimiento Demo. Ya no admite usos de repuestos.", el aviso de cierre queda en `docker compose logs api` e `INC-0003` deja de figurar como destino en **Registrar uso**. El botón no se habilita con un informe de menos de 10 caracteres.
 8. **Solicitar compra y vincularla en la recepción (CR-01).** En **Compras**, con `REP-6204` cargado, ingresá cantidad 5, motivo "Reposición preventivo" y tocá **Solicitar compra**. Se crea `CMP-0001` en estado `Pendiente`. Luego en **Cargar stock**, seleccioná `CMP-0001 · 5 u.` en *Compra pendiente asociada*, completá lote `L-2026-046` y ubicación `A-03-12`, y tocá **Cargar stock**. Al volver a **Compras**, `CMP-0001` figura como `Recibida` y el movimiento queda registrado con referencia `REC-0002 (CMP-0001)`.
 9. **Alta de máquina con su lista de repuestos (RN-07).** Salí e ingresá como `encargado`. En **Máquinas**, completá código `MAQ-0004`, nombre "Envasadora 1" y tipo "envasadora". Agregá a la lista `REP-6204` con cantidad 4 y `REP-0100` con cantidad 5 (cada uno con **Agregar a la lista**) y tocá **Registrar máquina**. Aparece "Máquina MAQ-0004 (Envasadora 1) registrada con 2 repuestos a mantener en stock." y "Sin stock suficiente para: REP-0100 (faltan 2).", y la máquina se suma a **Máquinas registradas**. Desde ese momento se pueden reportar incidencias sobre `MAQ-0004`. Con cualquier otro rol, la pantalla solo muestra las máquinas.
+
+### Lector QR
+
+Los campos de código de repuesto (**Registrar uso**, **Cargar stock**, **Compras**, **Reservas**) y de máquina (**Incidencia**) tienen el botón **Escanear**, que abre la cámara y lee QR o códigos de barras. Las etiquetas del seed están en [docs/etiquetas.md](docs/etiquetas.md).
+
+- En la computadora funciona con la webcam en http://localhost:8080.
+- En el celular, el navegador solo habilita la cámara por HTTPS o en `localhost`. Con Chrome para Android se puede usar la [redirección de puertos por USB](https://developer.chrome.com/docs/devtools/remote-debugging/local-server) (`localhost:8080` → `localhost:8080`) y abrir http://localhost:8080 en el celular. Abriendo `http://<ip-de-la-pc>:8080` la cámara no se habilita: la app lo avisa y el código se escribe a mano.
+
+Más detalle en [ADR-0008](docs/adr/0008-lectura-de-codigos-en-el-navegador.md).
 
 ### Parte 2: reservas y consultas por API en Swagger (http://localhost:8080/docs)
 
@@ -173,7 +182,8 @@ pnpm --dir web test:watch   # se vuelven a correr al guardar
 | Archivo | Qué cubre |
 | --- | --- |
 | [`Login.test.tsx`](web/src/pages/Login.test.tsx) | Ingreso con la sesión guardada; credenciales inválidas muestran el error de la API y limpian la contraseña. |
-| [`RegistrarUso.test.tsx`](web/src/pages/RegistrarUso.test.tsx) | Envío de destino y cantidad; aviso de stock mínimo cuando la API informa la alerta (RN-02) y sin aviso cuando no; mensaje de rechazo por stock insuficiente (RN-01). |
+| [`RegistrarUso.test.tsx`](web/src/pages/RegistrarUso.test.tsx) | Envío de destino y cantidad; aviso de stock mínimo cuando la API informa la alerta (RN-02) y sin aviso cuando no; mensaje de rechazo por stock insuficiente (RN-01); escanear el envase carga el código y muestra el repuesto leído. |
+| [`CampoCodigo.test.tsx`](web/src/escaner/CampoCodigo.test.tsx) | Lector QR: el código leído se carga en el campo y la cámara se cierra; cerrar la cámara detiene la lectura; sin cámara, sin permiso o sin HTTPS se avisa y se sigue a mano; **Buscar** con el código escrito. La cámara se simula. |
 | [`CargarStock.test.tsx`](web/src/pages/CargarStock.test.tsx) | No se envía sin lote; se envían lote, cantidad y ubicación, y el formulario se limpia después (RN-08, regresión del #25). |
 | [`Reservas.test.tsx`](web/src/pages/Reservas.test.tsx) | CR-05: lista de reservas activas; Mantenimiento ejecuta y ve el stock resultante (RN-10); solo el Encargado ve **Liberar**; Gerencia no tiene acciones; rechazo de la API visible. |
 | [`Maquinas.test.tsx`](web/src/pages/Maquinas.test.tsx) | RN-07: lista de máquinas con disponible y faltante por repuesto; el Encargado arma la lista y registra la máquina; no se agregan repuestos inexistentes ni repetidos; rechazo de la API visible; los demás roles no tienen acciones. |
@@ -211,15 +221,15 @@ En modo desarrollo, Vite reenvía `/api` a la API real en `localhost:8000`.
 - **Notificaciones:** los avisos de RN-09 (incidencia reportada, cambio de parte, pedido de compra, resolución, alerta de umbral y reserva liberada) se escriben en el log de la API con su evento y sus destinatarios por rol; todavía no se envían por correo. El envío está detrás de una interfaz (`Notificador`), así que un adaptador de correo se puede agregar sin tocar las reglas de negocio.
 - **Cuentas:** son las cuatro cuentas de demo del seed. No hay alta de usuarios ni cambio de contraseña desde la aplicación.
 - **Sesión:** el token dura 8 horas (un turno, configurable con `JWT_MINUTOS`) y no se renueva solo. Cuando vence, el front pide volver a ingresar. El token se guarda en `sessionStorage` y se borra al cerrar la pestaña.
-- **Front:** las pantallas cubren incidencias, seguimiento y resolución, uso de repuestos, solicitudes de compra, carga de stock, reservas (crear, ejecutar y liberar), alta de máquinas con su lista de repuestos (RN-07) y un panel de consulta para Gerencia. El lector QR y el reconocimiento por foto quedan fuera de alcance, pendientes de aprobación de la cátedra (ver [docs/alcance_cr05.md](docs/alcance_cr05.md)).
-- **Escaneo:** el CU-01 prevé escanear el código del envase con la cámara; por ahora el código se ingresa a mano.
+- **Front:** las pantallas cubren incidencias, seguimiento y resolución, uso de repuestos, solicitudes de compra, carga de stock, reservas (crear, ejecutar y liberar), alta de máquinas con su lista de repuestos (RN-07) y un panel de consulta para Gerencia. El reconocimiento por foto queda fuera de alcance, pendiente de aprobación de la cátedra (ver [docs/alcance_cr05.md](docs/alcance_cr05.md)).
+- **Lector QR:** la cámara solo se abre en `localhost` o por HTTPS, y el despliegue sirve HTTP. Desde un celular en la red local el código se escribe a mano hasta que se configure HTTPS en Nginx (ver [Lector QR](#lector-qr)).
 
 ## Estructura del repositorio
 
 | Ruta | Contenido |
 | --- | --- |
 | [`api/`](api/) | Backend: `app/` (routers, services, repositories, modelos), `alembic/` (migraciones), `tests/` |
-| [`web/`](web/) | Front: `src/pages/` (pantallas), `src/api/` (cliente generado y hooks), `nginx.conf` |
+| [`web/`](web/) | Front: `src/pages/` (pantallas), `src/api/` (cliente generado y hooks), `src/escaner/` (lector QR), `nginx.conf` |
 | [`openapi.yaml`](openapi.yaml) | Contrato de la API |
 | [`docs/`](docs/) | Especificación, diagramas, maquetas, [ADRs](docs/adr/README.md) y [responsables por caso de uso](docs/responsables.md) |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Integración continua |

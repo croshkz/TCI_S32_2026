@@ -4,7 +4,7 @@ Cada caso de uso tiene **un** responsable. El responsable no hace todo el trabaj
 
 | Caso de uso | Reglas | Responsable | Backend | Front | Tests |
 | --- | --- | --- | --- | --- | --- |
-| **CU-01** Registrar uso de repuesto | RN-01, RN-02, RN-05 | Tiziano Hurst | `POST /repuestos/{codigo}/usos` | `RegistrarUso.tsx` | `test_rn01_descuento_por_uso.py`, `test_rn02_umbral.py` |
+| **CU-01** Registrar uso de repuesto | RN-01, RN-02, RN-05 | Tiziano Hurst | `POST /repuestos/{codigo}/usos` | `RegistrarUso.tsx`, `escaner/CampoCodigo.tsx` (lector QR) | `test_rn01_descuento_por_uso.py`, `test_rn02_umbral.py`, `RegistrarUso.test.tsx`, `CampoCodigo.test.tsx` |
 | **CU-02** Reportar, reparar y resolver incidencias | RN-09 | Cristian Hrynkiewicz | `GET`/`POST /incidencias`, `GET /incidencias/{codigo}`, `POST /incidencias/{codigo}/reparacion`, `POST /incidencias/{codigo}/resolucion` | `Incidencia.tsx`, `SeguimientoIncidencia.tsx` | `test_incidencias.py`, `test_incidencias_resolucion.py`, `SeguimientoIncidencia.test.tsx` |
 | **CU-03** Solicitar compras y cargar stock recibido | RN-03, RN-08 | Cristian Hrynkiewicz | `GET`/`POST /compras`, `POST /repuestos/{codigo}/recepciones` | `Compras.tsx`, `CargarStock.tsx` | `test_rn08_recepcion.py`, `test_compras.py` |
 | **CU-04** Reservar, liberar y ejecutar reservas | RN-05, RN-10 | Nahuel Hernández Ulanio | `/reservas`, `/reservas/{codigo}/liberacion`, `/reservas/{codigo}/ejecucion` | `Reservas.tsx`, `Panel.tsx` (consulta) | `test_rn05_reservas.py`, `Reservas.test.tsx` |
@@ -18,7 +18,7 @@ La especificación completa de CU-01 está en [spec/EntregaM1.md](spec/EntregaM1
 
 | Caso de uso | Pendiente |
 | --- | --- |
-| CU-01 | Escaneo del código con la cámara (hoy se ingresa a mano). Consumo de reserva desde el uso (escenario 5a) y desafectación (7a). |
+| CU-01 | HTTPS en Nginx para que la cámara se abra desde el celular en la red local (hoy solo en `localhost`). Consumo de reserva desde el uso (escenario 5a) y desafectación (7a). |
 | CU-02 | Envío por correo real: los avisos de RN-09 ya se emiten con destinatarios por rol (CR-04), pero el adaptador por defecto escribe en el log. |
 | CU-03 | Delegación y supervisión de la carga (RN-08). |
 | CU-04 | Liberación parcial de reservas (hoy se libera la reserva completa). |
