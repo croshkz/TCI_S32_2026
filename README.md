@@ -80,7 +80,7 @@ Todas usan la contraseña **`planta2026`**.
 | --- | --- | --- |
 | `operario` | Operario | Reportar incidencias. |
 | `mantenimiento` | Mantenimiento | Lo anterior, más pasar incidencias a reparación, registrar uso de repuestos, solicitar compras, cargar stock, reservar y ejecutar reservas. |
-| `encargado` | Encargado | Todo lo de Mantenimiento, más **liberar reservas** (RN-05). |
+| `encargado` | Encargado | Todo lo de Mantenimiento, más **liberar reservas** (RN-05) y **dar de alta máquinas** con su lista de repuestos (RN-07). |
 | `gerencia` | Consulta | Solo consultar. |
 
 El rol viaja firmado dentro del token JWT y la API lo verifica en cada request. Una operación sin token devuelve `401`; una operación que el rol no tiene permitida devuelve `403`.
@@ -93,7 +93,7 @@ El rol viaja firmado dentro del token JWT y la API lo verifica en cada request. 
 | Repuesto `REP-0100` | Correa dentada HTD 8M · stock 3 · mínimo 2 · ubicación B-01-04 |
 | Incidencia `INC-0001` | Caldera 2 · en reparación |
 | Incidencia `INC-0002` | Fraccionador 1 · en reparación |
-| Máquinas | `MAQ-0001` Caldera 2 · `MAQ-0002` Fraccionador 1 · `MAQ-0003` Banda 3 |
+| Máquinas | `MAQ-0001` Caldera 2 · `MAQ-0002` Fraccionador 1 · `MAQ-0003` Banda 3 (sin lista de repuestos cargada) |
 | Ubicaciones | `A-03-12` · `A-03-13` · `B-01-04` |
 
 ## Flujo demo de punta a punta
@@ -110,6 +110,7 @@ El recorrido completo paso a paso (incluyendo las pantallas de **Reservas** y **
 6. **Pasar la incidencia nueva a reparación.** En **Seguimiento**, elegí `INC-0003 · Banda 3 · Reportada` y tocá **Iniciar reparación**. A partir de ahí `INC-0003` aparece como destino válido en **Registrar uso**.
 7. **Resolver con informe (CU-02).** En **Seguimiento**, con `INC-0003` elegida, escribí el informe "Se realineó la banda y se ajustaron los rodillos." y tocá **Resolver incidencia**. Aparece "Incidencia INC-0003 resuelta por Mantenimiento Demo. Ya no admite usos de repuestos.", el aviso de cierre queda en `docker compose logs api` e `INC-0003` deja de figurar como destino en **Registrar uso**. El botón no se habilita con un informe de menos de 10 caracteres.
 8. **Solicitar compra y vincularla en la recepción (CR-01).** En **Compras**, con `REP-6204` cargado, ingresá cantidad 5, motivo "Reposición preventivo" y tocá **Solicitar compra**. Se crea `CMP-0001` en estado `Pendiente`. Luego en **Cargar stock**, seleccioná `CMP-0001 · 5 u.` en *Compra pendiente asociada*, completá lote `L-2026-046` y ubicación `A-03-12`, y tocá **Cargar stock**. Al volver a **Compras**, `CMP-0001` figura como `Recibida` y el movimiento queda registrado con referencia `REC-0002 (CMP-0001)`.
+9. **Alta de máquina con su lista de repuestos (RN-07).** Salí e ingresá como `encargado`. En **Máquinas**, completá código `MAQ-0004`, nombre "Envasadora 1" y tipo "envasadora". Agregá a la lista `REP-6204` con cantidad 4 y `REP-0100` con cantidad 5 (cada uno con **Agregar a la lista**) y tocá **Registrar máquina**. Aparece "Máquina MAQ-0004 (Envasadora 1) registrada con 2 repuestos a mantener en stock." y "Sin stock suficiente para: REP-0100 (faltan 2).", y la máquina se suma a **Máquinas registradas**. Desde ese momento se pueden reportar incidencias sobre `MAQ-0004`. Con cualquier otro rol, la pantalla solo muestra las máquinas.
 
 ### Parte 2: reservas y consultas por API en Swagger (http://localhost:8080/docs)
 
@@ -175,6 +176,7 @@ pnpm --dir web test:watch   # se vuelven a correr al guardar
 | [`RegistrarUso.test.tsx`](web/src/pages/RegistrarUso.test.tsx) | Envío de destino y cantidad; aviso de stock mínimo cuando la API informa la alerta (RN-02) y sin aviso cuando no; mensaje de rechazo por stock insuficiente (RN-01). |
 | [`CargarStock.test.tsx`](web/src/pages/CargarStock.test.tsx) | No se envía sin lote; se envían lote, cantidad y ubicación, y el formulario se limpia después (RN-08, regresión del #25). |
 | [`Reservas.test.tsx`](web/src/pages/Reservas.test.tsx) | CR-05: lista de reservas activas; Mantenimiento ejecuta y ve el stock resultante (RN-10); solo el Encargado ve **Liberar**; Gerencia no tiene acciones; rechazo de la API visible. |
+| [`Maquinas.test.tsx`](web/src/pages/Maquinas.test.tsx) | RN-07: lista de máquinas con disponible y faltante por repuesto; el Encargado arma la lista y registra la máquina; no se agregan repuestos inexistentes ni repetidos; rechazo de la API visible; los demás roles no tienen acciones. |
 | [`Panel.test.tsx`](web/src/pages/Panel.test.tsx) | CR-05: el panel de Gerencia cuenta incidencias por estado, compras pendientes y reservas activas, lista solo las abiertas y no ofrece acciones de escritura. |
 | [`client.test.ts`](web/src/api/client.test.ts) | El token viaja en cada request; un 401 cierra la sesión y avisa a la app; un 401 en el login no se toma como sesión vencida. |
 
