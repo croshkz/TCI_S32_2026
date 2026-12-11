@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
 from app.auth import Usuario, crear_token
@@ -18,6 +19,7 @@ from app.models import (
     MovimientoStock,
     Recepcion,
     Repuesto,
+    RepuestoDeMaquina,
     Reserva,
     Rol,
     TipoMovimiento,
@@ -59,6 +61,12 @@ class DetalleIncidencia:
     incidencia: Incidencia
     maquina: Maquina
     usos: list[tuple[LineaUso, Repuesto]]
+
+
+@dataclass(frozen=True)
+class FichaMaquina:
+    maquina: Maquina
+    repuestos: list[tuple[RepuestoDeMaquina, EstadoStock]]
 
 
 INFORME_LARGO_MINIMO = 10
@@ -414,6 +422,70 @@ class ReservaService:
             cantidad=reserva.cantidad,
             referencia=reserva.codigo,
             usuario=usuario.nombre,
+        )
+
+
+class MaquinaService:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+        self.maquinas = MaquinaRepository(session)
+        self.repuestos = RepuestoRepository(session)
+
+    def registrar(self, codigo: str, nombre: str, tipo: str, lista: list[tuple[str, int]]) -> FichaMaquina:
+        # RN-07: la máquina nueva se registra junto con la lista de repuestos a mantener en stock.
+        if not lista:
+            raise ReglaDeNegocio(
+                "LISTA_VACIA", "La máquina tiene que registrarse con al menos un repuesto a mantener en stock."
+            )
+        codigos = [repuesto_codigo for repuesto_codigo, _ in lista]
+        repetidos = sorted({c for c in codigos if codigos.count(c) > 1})
+        if repetidos:
+            raise ReglaDeNegocio(
+                "REPUESTO_DUPLICADO", f"El repuesto {', '.join(repetidos)} figura más de una vez en la lista."
+            )
+        if self.maquinas.obtener_por_codigo(codigo) is not None:
+            raise ReglaDeNegocio("MAQUINA_DUPLICADA", f"Ya existe una máquina con código {codigo}.")
+
+        lineas: list[tuple[Repuesto, int]] = []
+        for repuesto_codigo, cantidad in lista:
+            validar_cantidad(cantidad)
+            repuesto = self.repuestos.obtener_por_codigo(repuesto_codigo)
+            if repuesto is None:
+                raise NoEncontrado(f"No existe un repuesto con código {repuesto_codigo}.")
+            lineas.append((repuesto, cantidad))
+
+        maquina = Maquina(codigo=codigo, nombre=nombre, tipo=tipo)
+        try:
+            self.maquinas.agregar(maquina)
+            self.maquinas.agregar(
+                *(
+                    RepuestoDeMaquina(maquina_id=maquina.id, repuesto_id=repuesto.id, cantidad=cantidad)
+                    for repuesto, cantidad in lineas
+                )
+            )
+            self.session.commit()
+        except IntegrityError as error:
+            # Dos altas simultáneas con el mismo código: la restricción UNIQUE decide cuál queda.
+            self.session.rollback()
+            raise ReglaDeNegocio("MAQUINA_DUPLICADA", f"Ya existe una máquina con código {codigo}.") from error
+        return self._ficha(maquina)
+
+    def listar(self) -> list[FichaMaquina]:
+        return [self._ficha(maquina) for maquina in self.maquinas.listar()]
+
+    def obtener(self, codigo: str) -> FichaMaquina:
+        maquina = self.maquinas.obtener_por_codigo(codigo)
+        if maquina is None:
+            raise NoEncontrado(f"No existe una máquina con código {codigo}.")
+        return self._ficha(maquina)
+
+    def _ficha(self, maquina: Maquina) -> FichaMaquina:
+        return FichaMaquina(
+            maquina,
+            [
+                (linea, EstadoStock(repuesto, self.repuestos.stock_reservado(repuesto.id)))
+                for linea, repuesto in self.maquinas.lista_de_repuestos(maquina.id)
+            ],
         )
 
 

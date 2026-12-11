@@ -5,7 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.errores import ErrorDeDominio
-from app.routers import auth, compras, incidencias, repuestos, reservas
+from app.routers import auth, compras, incidencias, maquinas, repuestos, reservas
 from app.schemas import HealthRespuesta
 
 logging.basicConfig(level=logging.INFO)
@@ -45,3 +45,4 @@ app.include_router(incidencias.router)
 app.include_router(repuestos.router)
 app.include_router(reservas.router)
 app.include_router(compras.router)
+app.include_router(maquinas.router)

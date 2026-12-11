@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint
+from sqlalchemy import CheckConstraint, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 
@@ -50,6 +50,21 @@ class Maquina(SQLModel, table=True):
     codigo: str = Field(unique=True, index=True)
     nombre: str
     tipo: str
+
+
+class RepuestoDeMaquina(SQLModel, table=True):
+    """RN-07: línea de la lista de repuestos que se mantiene en stock para una máquina."""
+
+    __tablename__ = "maquina_repuesto"
+    __table_args__ = (
+        UniqueConstraint("maquina_id", "repuesto_id", name="uq_maquina_repuesto"),
+        CheckConstraint("cantidad >= 1", name="ck_maquina_repuesto_cantidad_positiva"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    maquina_id: int = Field(foreign_key="maquina.id", index=True)
+    repuesto_id: int = Field(foreign_key="repuesto.id", index=True)
+    cantidad: int
 
 
 class Ubicacion(SQLModel, table=True):
