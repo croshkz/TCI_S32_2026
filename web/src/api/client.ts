@@ -12,6 +12,7 @@ export type Compra = components['schemas']['Compra']
 export type EstadoCompra = components['schemas']['EstadoCompra']
 export type Reserva = components['schemas']['Reserva']
 export type OperacionReserva = components['schemas']['OperacionReserva']
+export type Maquina = components['schemas']['Maquina']
 export type ApiError = components['schemas']['Error']
 
 type Health = paths['/health']['get']['responses'][200]['content']['application/json']

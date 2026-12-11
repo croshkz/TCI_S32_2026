@@ -10,6 +10,7 @@ Cada caso de uso tiene **un** responsable. El responsable no hace todo el trabaj
 | **CU-04** Reservar, liberar y ejecutar reservas | RN-05, RN-10 | Nahuel Hernández Ulanio | `/reservas`, `/reservas/{codigo}/liberacion`, `/reservas/{codigo}/ejecucion` | `Reservas.tsx`, `Panel.tsx` (consulta) | `test_rn05_reservas.py`, `Reservas.test.tsx` |
 | **CU-05** Iniciar sesión | — | Nahuel Hernández Ulanio | `POST /auth/login`, `GET /auth/me` | `Login.tsx` | `test_auth_jwt.py`, `test_auth_y_endpoints.py` |
 | **CU-06** Consultar trazabilidad de un repuesto | RN-06 | Tiziano Hurst | `GET /repuestos/{codigo}/movimientos` | Sin pantalla (Swagger) | `test_rn06_trazabilidad.py` |
+| **CU-07** Dar de alta una máquina con su lista de repuestos | RN-07 | A definir | `GET`/`POST /maquinas`, `GET /maquinas/{codigo}` | `Maquinas.tsx` | `test_rn07_alta_maquina.py`, `Maquinas.test.tsx` |
 
 La especificación completa de CU-01 está en [spec/EntregaM1.md](spec/EntregaM1.md). Las decisiones de arquitectura y sus responsables están en [adr/](adr/README.md).
 
@@ -23,3 +24,4 @@ La especificación completa de CU-01 está en [spec/EntregaM1.md](spec/EntregaM1
 | CU-04 | Liberación parcial de reservas (hoy se libera la reserva completa). |
 | CU-05 | Alta de usuarios y cambio de contraseña. |
 | CU-06 | Pantalla de historial en el front. |
+| CU-07 | Edición y baja de máquinas y de su lista. Los repuestos de la lista tienen que existir: no hay alta de repuestos nuevos. |

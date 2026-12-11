@@ -305,6 +305,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/maquinas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista las máquinas con su lista de repuestos a mantener en stock. Cualquier rol autenticado. */
+        get: operations["listarMaquinas"];
+        put?: never;
+        /** Registra una máquina nueva junto con su lista de repuestos a mantener en stock (RN-07). Rol ENCARGADO. */
+        post: operations["registrarMaquina"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/maquinas/{codigo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Devuelve una máquina con su lista de repuestos a mantener en stock. Cualquier rol autenticado. */
+        get: operations["obtenerMaquina"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -524,6 +559,51 @@ export interface components {
              * @example null
              */
             recibida_en: string | null;
+        };
+        RepuestoDeMaquinaCrear: {
+            /** @example REP-6204 */
+            repuesto_codigo: string;
+            /**
+             * @description Unidades a mantener en stock para la máquina.
+             * @example 4
+             */
+            cantidad: number;
+        };
+        MaquinaCrear: {
+            /** @example MAQ-0004 */
+            codigo: string;
+            /** @example Envasadora 1 */
+            nombre: string;
+            /** @example envasadora */
+            tipo: string;
+            repuestos: components["schemas"]["RepuestoDeMaquinaCrear"][];
+        };
+        RepuestoDeMaquina: {
+            /** @example REP-6204 */
+            repuesto_codigo: string;
+            /** @example Rodamiento 6204 */
+            repuesto_nombre: string;
+            /**
+             * @description Unidades a mantener en stock para la máquina.
+             * @example 4
+             */
+            cantidad: number;
+            /** @example 12 */
+            stock_disponible: number;
+            /**
+             * @description Unidades que faltan para cubrir la cantidad: `max(0, cantidad - stock_disponible)`.
+             * @example 0
+             */
+            faltante: number;
+        };
+        Maquina: {
+            /** @example MAQ-0004 */
+            codigo: string;
+            /** @example Envasadora 1 */
+            nombre: string;
+            /** @example envasadora */
+            tipo: string;
+            repuestos: components["schemas"]["RepuestoDeMaquina"][];
         };
     };
     responses: {
@@ -1325,6 +1405,94 @@ export interface operations {
             403: components["responses"]["PermisoDenegado"];
             404: components["responses"]["NoEncontrado"];
             422: components["responses"]["DatosInvalidos"];
+        };
+    };
+    listarMaquinas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Máquinas ordenadas por código. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Maquina"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+        };
+    };
+    registrarMaquina: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaquinaCrear"];
+            };
+        };
+        responses: {
+            /** @description Máquina registrada con su lista de repuestos. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Maquina"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["PermisoDenegado"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description Ya existe una máquina con ese código o un repuesto figura más de una vez en la lista. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "codigo": "MAQUINA_DUPLICADA",
+                     *       "mensaje": "Ya existe una máquina con código MAQ-0004."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["DatosInvalidos"];
+        };
+    };
+    obtenerMaquina: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                codigo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Máquina encontrada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Maquina"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            404: components["responses"]["NoEncontrado"];
         };
     };
 }

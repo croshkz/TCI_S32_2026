@@ -2,7 +2,7 @@ openapi: 3.0.3
 
 info:
   title: API de Stock y Mantenimiento de Planta
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Auth con JWT: `POST /auth/login` con usuario y contraseña devuelve un `access_token`.
     El resto de los endpoints lo reciben en el header `Authorization: Bearer <token>`.
@@ -27,6 +27,8 @@ tags:
     description: Reservas para mantenimiento preventivo (RN-05, RN-10).
   - name: compras
     description: Solicitudes de compra de repuestos y cierre al recibir stock (RN-08).
+  - name: maquinas
+    description: Alta de máquinas con su lista de repuestos a mantener en stock (RN-07).
 
 paths:
   /health:
@@ -500,6 +502,65 @@ paths:
         '404': { $ref: '#/components/responses/NoEncontrado' }
         '422': { $ref: '#/components/responses/DatosInvalidos' }
 
+  /maquinas:
+    get:
+      tags: [maquinas]
+      operationId: listarMaquinas
+      summary: Lista las máquinas con su lista de repuestos a mantener en stock. Cualquier rol autenticado.
+      responses:
+        '200':
+          description: Máquinas ordenadas por código.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Maquina' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+    post:
+      tags: [maquinas]
+      operationId: registrarMaquina
+      summary: Registra una máquina nueva junto con su lista de repuestos a mantener en stock (RN-07). Rol ENCARGADO.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MaquinaCrear' }
+      responses:
+        '201':
+          description: Máquina registrada con su lista de repuestos.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Maquina' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/PermisoDenegado' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409':
+          description: Ya existe una máquina con ese código o un repuesto figura más de una vez en la lista.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { codigo: MAQUINA_DUPLICADA, mensaje: Ya existe una máquina con código MAQ-0004. }
+        '422': { $ref: '#/components/responses/DatosInvalidos' }
+
+  /maquinas/{codigo}:
+    get:
+      tags: [maquinas]
+      operationId: obtenerMaquina
+      summary: Devuelve una máquina con su lista de repuestos a mantener en stock. Cualquier rol autenticado.
+      parameters:
+        - name: codigo
+          in: path
+          required: true
+          schema: { type: string, example: MAQ-0004 }
+      responses:
+        '200':
+          description: Máquina encontrada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Maquina' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -753,3 +814,46 @@ components:
         creada_en: { type: string, format: date-time, example: '2026-12-06T13:45:00Z' }
         recibida_por: { type: string, nullable: true, example: null }
         recibida_en: { type: string, format: date-time, nullable: true, example: null }
+
+    RepuestoDeMaquinaCrear:
+      type: object
+      required: [repuesto_codigo, cantidad]
+      properties:
+        repuesto_codigo: { type: string, minLength: 1, example: REP-6204 }
+        cantidad: { type: integer, minimum: 1, description: Unidades a mantener en stock para la máquina., example: 4 }
+
+    MaquinaCrear:
+      type: object
+      required: [codigo, nombre, tipo, repuestos]
+      properties:
+        codigo: { type: string, minLength: 1, maxLength: 50, example: MAQ-0004 }
+        nombre: { type: string, minLength: 1, maxLength: 200, example: Envasadora 1 }
+        tipo: { type: string, minLength: 1, maxLength: 100, example: envasadora }
+        repuestos:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/RepuestoDeMaquinaCrear' }
+
+    RepuestoDeMaquina:
+      type: object
+      required: [repuesto_codigo, repuesto_nombre, cantidad, stock_disponible, faltante]
+      properties:
+        repuesto_codigo: { type: string, example: REP-6204 }
+        repuesto_nombre: { type: string, example: Rodamiento 6204 }
+        cantidad: { type: integer, description: Unidades a mantener en stock para la máquina., example: 4 }
+        stock_disponible: { type: integer, example: 12 }
+        faltante:
+          type: integer
+          description: 'Unidades que faltan para cubrir la cantidad: `max(0, cantidad - stock_disponible)`.'
+          example: 0
+
+    Maquina:
+      type: object
+      required: [codigo, nombre, tipo, repuestos]
+      properties:
+        codigo: { type: string, example: MAQ-0004 }
+        nombre: { type: string, example: Envasadora 1 }
+        tipo: { type: string, example: envasadora }
+        repuestos:
+          type: array
+          items: { $ref: '#/components/schemas/RepuestoDeMaquina' }

@@ -80,7 +80,7 @@ Todas usan la contraseña **`planta2026`**.
 | --- | --- | --- |
 | `operario` | Operario | Reportar incidencias. |
 | `mantenimiento` | Mantenimiento | Lo anterior, más pasar incidencias a reparación, registrar uso de repuestos, solicitar compras, cargar stock, reservar y ejecutar reservas. |
-| `encargado` | Encargado | Todo lo de Mantenimiento, más **liberar reservas** (RN-05). |
+| `encargado` | Encargado | Todo lo de Mantenimiento, más **liberar reservas** (RN-05) y **dar de alta máquinas** con su lista de repuestos (RN-07). |
 | `gerencia` | Consulta | Solo consultar. |
 
 El rol viaja firmado dentro del token JWT y la API lo verifica en cada request. Una operación sin token devuelve `401`; una operación que el rol no tiene permitida devuelve `403`.
@@ -93,7 +93,7 @@ El rol viaja firmado dentro del token JWT y la API lo verifica en cada request. 
 | Repuesto `REP-0100` | Correa dentada HTD 8M · stock 3 · mínimo 2 · ubicación B-01-04 |
 | Incidencia `INC-0001` | Caldera 2 · en reparación |
 | Incidencia `INC-0002` | Fraccionador 1 · en reparación |
-| Máquinas | `MAQ-0001` Caldera 2 · `MAQ-0002` Fraccionador 1 · `MAQ-0003` Banda 3 |
+| Máquinas | `MAQ-0001` Caldera 2 · `MAQ-0002` Fraccionador 1 · `MAQ-0003` Banda 3 (sin lista de repuestos cargada) |
 | Ubicaciones | `A-03-12` · `A-03-13` · `B-01-04` |
 
 ## Flujo demo de punta a punta
@@ -110,6 +110,7 @@ El recorrido completo paso a paso (incluyendo las pantallas de **Reservas** y **
 6. **Pasar la incidencia nueva a reparación.** En **Seguimiento**, elegí `INC-0003 · Banda 3 · Reportada` y tocá **Iniciar reparación**. A partir de ahí `INC-0003` aparece como destino válido en **Registrar uso**.
 7. **Resolver con informe (CU-02).** En **Seguimiento**, con `INC-0003` elegida, escribí el informe "Se realineó la banda y se ajustaron los rodillos." y tocá **Resolver incidencia**. Aparece "Incidencia INC-0003 resuelta por Mantenimiento Demo. Ya no admite usos de repuestos.", el aviso de cierre queda en `docker compose logs api` e `INC-0003` deja de figurar como destino en **Registrar uso**. El botón no se habilita con un informe de menos de 10 caracteres.
 8. **Solicitar compra y vincularla en la recepción (CR-01).** En **Compras**, con `REP-6204` cargado, ingresá cantidad 5, motivo "Reposición preventivo" y tocá **Solicitar compra**. Se crea `CMP-0001` en estado `Pendiente`. Luego en **Cargar stock**, seleccioná `CMP-0001 · 5 u.` en *Compra pendiente asociada*, completá lote `L-2026-046` y ubicación `A-03-12`, y tocá **Cargar stock**. Al volver a **Compras**, `CMP-0001` figura como `Recibida` y el movimiento queda registrado con referencia `REC-0002 (CMP-0001)`.
+9. **Alta de máquina con su lista de repuestos (RN-07).** Salí e ingresá como `encargado`. En **Máquinas**, completá código `MAQ-0004`, nombre "Envasadora 1" y tipo "envasadora". Agregá a la lista `REP-6204` con cantidad 4 y `REP-0100` con cantidad 5 (cada uno con **Agregar a la lista**) y tocá **Registrar máquina**. Aparece "Máquina MAQ-0004 (Envasadora 1) registrada con 2 repuestos a mantener en stock." y "Sin stock suficiente para: REP-0100 (faltan 2).", y la máquina se suma a **Máquinas registradas**. Desde ese momento se pueden reportar incidencias sobre `MAQ-0004`. Con cualquier otro rol, la pantalla solo muestra las máquinas.
 
 ### Lector QR
 
@@ -162,6 +163,7 @@ Los tests usan una base aparte (`planta_test`), que se crea sola y se vacía ant
 | [`test_auth_jwt.py`](api/tests/test_auth_jwt.py) | Login, expiración y firma del token, que el rol no se pueda alterar editando el token, contraseñas hasheadas y seed idempotente. |
 | [`test_auth_y_endpoints.py`](api/tests/test_auth_y_endpoints.py) | 401 y 403 por rol, alta de incidencias con fotos, paso a reparación, turno y carga de stock (RN-08). |
 | [`test_incidencias.py`](api/tests/test_incidencias.py) | Flujo de incidencias: reporte con foto, máquina inexistente, permisos, paso a reparación y transición inválida. |
+| [`test_rn07_alta_maquina.py`](api/tests/test_rn07_alta_maquina.py) | RN-07: alta de máquina con su lista de repuestos (solo Encargado), código o repuesto duplicado, repuesto inexistente sin dejar la máquina a medias, y faltante calculado sobre el disponible. |
 | [`test_rn08_recepcion.py`](api/tests/test_rn08_recepcion.py) | RN-08: alta de recepción de stock, actualización de lote y ubicación, remito, movimiento `ENTRADA` inmutable y restricción por rol. |
 | [`test_contrato.py`](api/tests/test_contrato.py) | El backend implementa exactamente las operaciones de `openapi.yaml`, ni más ni menos. |
 | [`test_compras.py`](api/tests/test_compras.py) | CR-01: tests unitarios de solicitudes de compra (`PENDIENTE`/`RECIBIDA`), validaciones y vínculo con recepciones de stock. |
@@ -184,6 +186,7 @@ pnpm --dir web test:watch   # se vuelven a correr al guardar
 | [`CampoCodigo.test.tsx`](web/src/escaner/CampoCodigo.test.tsx) | Lector QR: el código leído se carga en el campo y la cámara se cierra; cerrar la cámara detiene la lectura; sin cámara, sin permiso o sin HTTPS se avisa y se sigue a mano; **Buscar** con el código escrito. La cámara se simula. |
 | [`CargarStock.test.tsx`](web/src/pages/CargarStock.test.tsx) | No se envía sin lote; se envían lote, cantidad y ubicación, y el formulario se limpia después (RN-08, regresión del #25). |
 | [`Reservas.test.tsx`](web/src/pages/Reservas.test.tsx) | CR-05: lista de reservas activas; Mantenimiento ejecuta y ve el stock resultante (RN-10); solo el Encargado ve **Liberar**; Gerencia no tiene acciones; rechazo de la API visible. |
+| [`Maquinas.test.tsx`](web/src/pages/Maquinas.test.tsx) | RN-07: lista de máquinas con disponible y faltante por repuesto; el Encargado arma la lista y registra la máquina; no se agregan repuestos inexistentes ni repetidos; rechazo de la API visible; los demás roles no tienen acciones. |
 | [`Panel.test.tsx`](web/src/pages/Panel.test.tsx) | CR-05: el panel de Gerencia cuenta incidencias por estado, compras pendientes y reservas activas, lista solo las abiertas y no ofrece acciones de escritura. |
 | [`client.test.ts`](web/src/api/client.test.ts) | El token viaja en cada request; un 401 cierra la sesión y avisa a la app; un 401 en el login no se toma como sesión vencida. |
 
@@ -218,7 +221,7 @@ En modo desarrollo, Vite reenvía `/api` a la API real en `localhost:8000`.
 - **Notificaciones:** los avisos de RN-09 (incidencia reportada, cambio de parte, pedido de compra, resolución, alerta de umbral y reserva liberada) se escriben en el log de la API con su evento y sus destinatarios por rol; todavía no se envían por correo. El envío está detrás de una interfaz (`Notificador`), así que un adaptador de correo se puede agregar sin tocar las reglas de negocio.
 - **Cuentas:** son las cuatro cuentas de demo del seed. No hay alta de usuarios ni cambio de contraseña desde la aplicación.
 - **Sesión:** el token dura 8 horas (un turno, configurable con `JWT_MINUTOS`) y no se renueva solo. Cuando vence, el front pide volver a ingresar. El token se guarda en `sessionStorage` y se borra al cerrar la pestaña.
-- **Front:** las pantallas cubren incidencias, seguimiento y resolución, uso de repuestos, solicitudes de compra, carga de stock, reservas (crear, ejecutar y liberar) y un panel de consulta para Gerencia. El alta de máquinas y el reconocimiento por foto quedan fuera de alcance, pendientes de aprobación de la cátedra (ver [docs/alcance_cr05.md](docs/alcance_cr05.md)).
+- **Front:** las pantallas cubren incidencias, seguimiento y resolución, uso de repuestos, solicitudes de compra, carga de stock, reservas (crear, ejecutar y liberar), alta de máquinas con su lista de repuestos (RN-07) y un panel de consulta para Gerencia. El reconocimiento por foto queda fuera de alcance, pendiente de aprobación de la cátedra (ver [docs/alcance_cr05.md](docs/alcance_cr05.md)).
 - **Lector QR:** la cámara solo se abre en `localhost` o por HTTPS, y el despliegue sirve HTTP. Desde un celular en la red local el código se escribe a mano hasta que se configure HTTPS en Nginx (ver [Lector QR](#lector-qr)).
 
 ## Estructura del repositorio
