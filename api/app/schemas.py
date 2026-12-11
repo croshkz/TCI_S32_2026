@@ -1,9 +1,10 @@
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.models import EstadoCompra, EstadoIncidencia, EstadoReserva, Incidencia, Maquina, MovimientoStock, Rol, TipoMovimiento, Turno
-from app.services import DetalleIncidencia, EstadoStock
+from app.services import DetalleIncidencia, EstadoStock, FichaMaquina
 
 
 class ErrorRespuesta(BaseModel):
@@ -211,3 +212,54 @@ class CompraRespuesta(BaseModel):
     creada_en: datetime
     recibida_por: str | None
     recibida_en: datetime | None
+
+
+Codigo = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+Nombre = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+TipoMaquina = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+class RepuestoDeMaquinaCrear(BaseModel):
+    repuesto_codigo: Codigo
+    cantidad: int = Field(ge=1)
+
+
+class MaquinaCrear(BaseModel):
+    codigo: Codigo
+    nombre: Nombre
+    tipo: TipoMaquina
+    repuestos: list[RepuestoDeMaquinaCrear] = Field(min_length=1)
+
+
+class RepuestoDeMaquinaRespuesta(BaseModel):
+    repuesto_codigo: str
+    repuesto_nombre: str
+    cantidad: int
+    stock_disponible: int
+    faltante: int
+
+
+class MaquinaRespuesta(BaseModel):
+    codigo: str
+    nombre: str
+    tipo: str
+    repuestos: list[RepuestoDeMaquinaRespuesta]
+
+    @classmethod
+    def desde(cls, ficha: FichaMaquina) -> "MaquinaRespuesta":
+        maquina = ficha.maquina
+        return cls(
+            codigo=maquina.codigo,
+            nombre=maquina.nombre,
+            tipo=maquina.tipo,
+            repuestos=[
+                RepuestoDeMaquinaRespuesta(
+                    repuesto_codigo=estado.repuesto.codigo,
+                    repuesto_nombre=estado.repuesto.nombre,
+                    cantidad=linea.cantidad,
+                    stock_disponible=estado.stock_disponible,
+                    faltante=max(0, linea.cantidad - estado.stock_disponible),
+                )
+                for linea, estado in ficha.repuestos
+            ],
+        )

@@ -13,6 +13,7 @@ import RegistrarUso from './pages/RegistrarUso'
 import CargarStock from './pages/CargarStock'
 import Compras from './pages/Compras'
 import Reservas from './pages/Reservas'
+import Maquinas from './pages/Maquinas'
 import Panel from './pages/Panel'
 import Login from './pages/Login'
 
@@ -28,6 +29,7 @@ const VISTAS = [
   { id: 'compras', etiqueta: 'Compras', titulo: 'Solicitudes de Compra', Componente: Compras },
   { id: 'carga-stock', etiqueta: 'Cargar stock', titulo: 'Cargar stock', Componente: CargarStock },
   { id: 'reservas', etiqueta: 'Reservas', titulo: 'Reservas de mantenimiento preventivo', Componente: Reservas },
+  { id: 'maquinas', etiqueta: 'Máquinas', titulo: 'Alta de máquinas', Componente: Maquinas },
   { id: 'panel', etiqueta: 'Panel', titulo: 'Panel de Gerencia', Componente: Panel },
 ] as const
 

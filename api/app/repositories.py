@@ -14,6 +14,7 @@ from app.models import (
     Maquina,
     MovimientoStock,
     Repuesto,
+    RepuestoDeMaquina,
     Reserva,
     Ubicacion,
 )
@@ -63,6 +64,17 @@ class MovimientoRepository(Repositorio):
 class MaquinaRepository(Repositorio):
     def obtener_por_codigo(self, codigo: str) -> Maquina | None:
         return self.session.exec(select(Maquina).where(Maquina.codigo == codigo)).first()
+
+    def listar(self) -> Sequence[Maquina]:
+        return self.session.exec(select(Maquina).order_by(Maquina.codigo)).all()
+
+    def lista_de_repuestos(self, maquina_id: int) -> Sequence[tuple[RepuestoDeMaquina, Repuesto]]:
+        return self.session.exec(
+            select(RepuestoDeMaquina, Repuesto)
+            .join(Repuesto, Repuesto.id == RepuestoDeMaquina.repuesto_id)
+            .where(RepuestoDeMaquina.maquina_id == maquina_id)
+            .order_by(Repuesto.codigo)
+        ).all()
 
 
 class UbicacionRepository(Repositorio):
