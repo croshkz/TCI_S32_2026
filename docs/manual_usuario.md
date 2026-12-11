@@ -29,8 +29,9 @@ El sistema acompaña una falla de planta desde que se reporta hasta que se resue
 | **CU-04** Reservar, ejecutar y liberar reservas | Apartar repuestos para un mantenimiento preventivo. | Reservas |
 | **CU-05** Iniciar sesión | Ingresar con usuario y contraseña; cada rol tiene sus permisos. | Ingresar |
 | **CU-06** Consultar la trazabilidad de un repuesto | Ver todos sus movimientos, en orden. | Sin pantalla: se consulta en Swagger |
+| **CU-07** Dar de alta una máquina | Registrar una máquina nueva con la lista de repuestos a mantener en stock para ella. | Máquinas |
 
-Gerencia tiene además un **Panel** de solo lectura. Lo que el sistema no hace está en [Limitaciones](#8-limitaciones).
+Los códigos de repuesto y de máquina se pueden escribir a mano o leer con la cámara, escaneando un QR o un código de barras. Gerencia tiene además un **Panel** de solo lectura. Lo que el sistema no hace está en [Limitaciones](#8-limitaciones).
 
 ### Términos que usa el sistema
 
@@ -47,15 +48,16 @@ Los códigos identifican cada elemento: `MAQ` máquina, `REP` repuesto, `INC` in
 
 | Acción | Operario | Mantenimiento | Encargado | Gerencia |
 | --- | :-: | :-: | :-: | :-: |
-| Consultar incidencias, stock, compras, reservas, panel y trazabilidad | Sí | Sí | Sí | Sí |
+| Consultar incidencias, stock, compras, reservas, máquinas, panel y trazabilidad | Sí | Sí | Sí | Sí |
 | Reportar una incidencia | Sí | Sí | Sí | No |
 | Iniciar la reparación y resolver una incidencia | No | Sí | Sí | No |
 | Registrar uso de un repuesto | No | Sí | Sí | No |
 | Solicitar una compra y cargar stock | No | Sí | Sí | No |
 | Crear y ejecutar reservas | No | Sí | Sí | No |
 | **Liberar** una reserva | No | No | **Sí** | No |
+| **Dar de alta** una máquina | No | No | **Sí** | No |
 
-El menú muestra las mismas pantallas a todos los roles. En **Seguimiento**, **Compras** y **Reservas** las acciones no permitidas no aparecen. En **Incidencia** y **Cargar stock** el formulario sí se ve, pero al enviarlo la API lo rechaza con "Tu rol no tiene permiso para esta operación.". En **Registrar uso**, Operario y Gerencia no tienen destinos para elegir, así que no pueden enviar el formulario.
+El menú muestra las mismas pantallas a todos los roles. En **Seguimiento**, **Compras**, **Reservas** y **Máquinas** las acciones no permitidas no aparecen. En **Incidencia** y **Cargar stock** el formulario sí se ve, pero al enviarlo la API lo rechaza con "Tu rol no tiene permiso para esta operación.". En **Registrar uso**, Operario y Gerencia no tienen destinos para elegir, así que no pueden enviar el formulario.
 
 Los permisos se verifican siempre en la API: sin sesión responde `401` y con un rol no autorizado, `403`.
 
@@ -130,9 +132,11 @@ Datos con los que arranca el sistema:
 | Tipo | Datos |
 | --- | --- |
 | Repuestos | `REP-6204` Rodamiento 6204: stock 12, mínimo 5 · `REP-0100` Correa dentada HTD 8M: stock 3, mínimo 2 |
-| Máquinas | `MAQ-0001` Caldera 2 · `MAQ-0002` Fraccionador 1 · `MAQ-0003` Banda 3 |
+| Máquinas | `MAQ-0001` Caldera 2 · `MAQ-0002` Fraccionador 1 · `MAQ-0003` Banda 3 (sin lista de repuestos) |
 | Incidencias | `INC-0001` Caldera 2 · `INC-0002` Fraccionador 1 (las dos en reparación) |
 | Ubicaciones | `A-03-12` · `A-03-13` · `B-01-04` |
+
+Las etiquetas QR de estos repuestos y máquinas, para probar el lector, están en [etiquetas.md](etiquetas.md).
 
 ## 5. Recorrido por los casos de uso
 
@@ -159,7 +163,7 @@ La sesión dura 8 horas y se cierra al cerrar la pestaña.
 | Máquina `MAQ-9999`, descripción "Banda desalineada", y tocá **Enviar**. | "No existe una máquina con código MAQ-9999." |
 | Cambiá la máquina por `MAQ-0003` y tocá **Enviar**. | "Incidencia INC-0003 registrada. Estado: REPORTADA" |
 
-Las fotos son opcionales. El turno viene elegido según la hora y se puede cambiar.
+Las fotos son opcionales. El turno viene elegido según la hora y se puede cambiar. En lugar de escribir el código de la máquina se puede tocar **Escanear** y leer su etiqueta (ver [5.12](#512-leer-códigos-con-la-cámara)).
 
 ### 5.3 Iniciar la reparación (CU-02)
 
@@ -173,7 +177,7 @@ Las fotos son opcionales. El turno viene elegido según la hora y se puede cambi
 
 **Usuario:** `mantenimiento` · **Pantalla:** Registrar uso
 
-La pantalla abre con `REP-6204` cargado. Para usar otro repuesto, escribí su código y tocá **Buscar** antes de registrar: el uso se registra sobre el código escrito, aunque los datos en pantalla sean todavía los del anterior.
+La pantalla abre con `REP-6204` cargado. Para usar otro repuesto, escaneá su etiqueta con **Escanear** (ver [5.12](#512-leer-códigos-con-la-cámara)) o escribí su código y tocá **Buscar** antes de registrar: el uso se registra sobre el código escrito, aunque los datos en pantalla sean todavía los del anterior.
 
 | Paso | Resultado esperado | Regla |
 | --- | --- | --- |
@@ -268,6 +272,45 @@ docker compose exec db psql -U planta -d planta -c "SELECT tipo, cantidad, refer
 
 Resultado esperado después del recorrido: `REP-6204` con stock físico 5, `REP-0100` con 3, y los mismos ocho movimientos de la tabla anterior.
 
+### 5.12 Leer códigos con la cámara
+
+**Usuario:** `mantenimiento` · **Pantalla:** Registrar uso (funciona igual en Cargar stock, Compras, Reservas e Incidencia)
+
+Hace falta una cámara y abrir la aplicación en http://localhost:8080 (ver [Problemas frecuentes](#7-problemas-frecuentes) si se usa desde un celular). Las etiquetas están en [etiquetas.md](etiquetas.md): imprimilas o abrilas en otra pantalla. Estos pasos no cambian el stock.
+
+| Paso | Resultado esperado |
+| --- | --- |
+| Tocá **Escanear**. La primera vez, aceptá el permiso para usar la cámara. | Se abre la vista de la cámara con "Apuntá la cámara al código QR o de barras." El botón pasa a decir **Cerrar**. |
+| Apuntá a la etiqueta de `REP-0100`. | La cámara se cierra sola, el campo pasa a `REP-0100` y se muestran los datos de la Correa dentada HTD 8M. |
+| Tocá **Escanear** y después **Cerrar** sin apuntar a ningún código. | La cámara se cierra y el campo no cambia. |
+| Volvé a escanear `REP-6204`, o escribilo y tocá **Buscar**. | Se muestran otra vez los datos del Rodamiento 6204. |
+
+Si la cámara no se puede usar, aparece un aviso y el código se escribe a mano:
+
+| Situación | Aviso |
+| --- | --- |
+| El navegador no tiene cámara disponible o la página no se abrió por HTTPS | "La cámara no está disponible: el navegador no la soporta o la página no se abrió por HTTPS. Ingresá el código a mano." |
+| No se dio permiso | "No se dio permiso para usar la cámara. Ingresá el código a mano." |
+| El dispositivo no tiene cámara | "No se encontró una cámara en este dispositivo. Ingresá el código a mano." |
+| Otra aplicación está usando la cámara | "La cámara está siendo usada por otra aplicación. Ingresá el código a mano." |
+
+### 5.13 Dar de alta una máquina con su lista de repuestos (CU-07)
+
+**Usuario:** `encargado` · **Pantalla:** Máquinas
+
+Los demás roles ven la lista de máquinas, pero no el formulario. Las cantidades de esta sección corresponden al stock que queda al terminar el recorrido.
+
+| Paso | Resultado esperado | Regla |
+| --- | --- | --- |
+| Código `MAQ-0001`, nombre "Envasadora 1", tipo "envasadora". | Sin ningún repuesto en la lista, el botón **Registrar máquina** está deshabilitado. | RN-07 |
+| En *Repuesto a mantener en stock* escribí `REP-9999` y tocá **Agregar a la lista**. | "No existe un repuesto con código REP-9999." | Caso borde |
+| Cambiá el código del repuesto por `REP-6204`, cantidad **4**, y tocá **Agregar a la lista**. | Aparece "Rodamiento 6204 (REP-6204)" con cantidad 4. |  |
+| Volvé a agregar `REP-6204`. | "El repuesto REP-6204 ya está en la lista." | Caso borde |
+| Tocá **Registrar máquina**. | "Ya existe una máquina con código MAQ-0001." | Caso borde |
+| Cambiá el código de la máquina por `MAQ-0004`, agregá `REP-0100` con cantidad **5** y tocá **Registrar máquina**. | "Máquina MAQ-0004 (Envasadora 1) registrada con 2 repuestos a mantener en stock." y "Sin stock suficiente para: REP-0100 (faltan 2)." | RN-07 |
+
+En *Máquinas registradas* aparece `MAQ-0004` con su lista: para cada repuesto, la cantidad a mantener, el disponible y cuántas unidades faltan. Desde ese momento se pueden reportar incidencias sobre `MAQ-0004`. Para sacar un repuesto de la lista antes de registrar, tocá **Quitar**.
+
 ## 6. Reglas de negocio y casos borde
 
 La definición original de cada regla está en la [especificación](spec/EntregaM1.md).
@@ -280,7 +323,7 @@ La definición original de cada regla está en la [especificación](spec/Entrega
 | **RN-04** Urgencia | No implementada | Las compras no tienen grado de urgencia. |
 | **RN-05** Reserva | Implementada | Lo reservado no se usa en otra incidencia. Solo el Encargado libera, y se emite un aviso. |
 | **RN-06** Trazabilidad | Implementada | Cada entrada, uso, reserva y liberación queda como movimiento. La entrada indica la compra asociada, si la hay. |
-| **RN-07** Nueva maquinaria | No implementada | Las máquinas se cargan con los datos iniciales. |
+| **RN-07** Nueva maquinaria | Implementada | El Encargado registra la máquina junto con su lista de repuestos y la cantidad a mantener de cada uno. La lista muestra cuántas unidades faltan; el faltante no genera compras. |
 | **RN-08** Carga de compra | Parcial | La recepción suma stock y registra lote y ubicación. No hay delegación ni supervisión de la tarea. |
 | **RN-09** Notificaciones | Parcial | Los avisos se emiten con sus destinatarios por rol, pero se escriben en el log y no se envían por correo. |
 | **RN-10** Consumo de reserva | Implementada | Ejecutar descuenta el físico y cierra la reserva en una misma transacción: se hacen las dos cosas o ninguna. |
@@ -301,6 +344,9 @@ La definición original de cada regla está en la [especificación](spec/Entrega
 | Resolver con un informe de menos de 10 caracteres | Rechaza la resolución. | `409 INFORME_REQUERIDO` |
 | Recibir dos veces la misma compra | Rechaza la segunda recepción; el stock no cambia. | `409 COMPRA_YA_RECIBIDA` |
 | Recibir una compra de otro repuesto | Rechaza la recepción. | `409 COMPRA_REPUESTO_DISTINTO` |
+| Dar de alta una máquina con un código que ya existe | Rechaza el alta. | `409 MAQUINA_DUPLICADA` |
+| Repetir un repuesto en la lista de una máquina | Rechaza el alta. | `409 REPUESTO_DUPLICADO` |
+| Dar de alta una máquina sin repuestos | Rechaza el alta. | `422 DATOS_INVALIDOS` |
 | Código inexistente | Informa qué código no existe. | `404 NO_ENCONTRADO` |
 
 ### Avisos que emite el sistema
@@ -332,6 +378,9 @@ Ejemplo:
 | El pie dice "Servicio: sin conexión" | La API todavía está arrancando o falló. Revisá `docker compose logs api` y recargá la página. |
 | "Tu sesión venció. Volvé a ingresar." | Pasaron 8 horas o cambió la clave. Ingresá de nuevo. |
 | Una incidencia no aparece como destino en **Registrar uso** | Tiene que estar en reparación. Iniciala desde **Seguimiento**. |
+| **Escanear** avisa que la cámara no está disponible | La cámara solo funciona en `localhost` o por HTTPS. En la computadora, abrí http://localhost:8080. Desde un celular con `http://<ip>:8080` no se habilita: escribí el código a mano o, con Chrome para Android, usá la redirección de puertos por USB y abrí http://localhost:8080 en el celular. |
+| **Escanear** avisa que no se dio permiso | Habilitá la cámara para el sitio en la configuración del navegador (ícono a la izquierda de la dirección) y volvé a tocar **Escanear**. |
+| La cámara está abierta pero no lee el código | Acercá o alejá la etiqueta, mejorá la luz y evitá reflejos. Si no lo lee, tocá **Cerrar** y escribí el código. |
 | Swagger responde `401` | Repetí el login y volvé a cargar el token en **Authorize**. |
 | Los números no coinciden con el recorrido | La base ya tenía datos. Volvé al estado inicial como se indica en la [sección 5](#5-recorrido-por-los-casos-de-uso). |
 
@@ -339,8 +388,6 @@ Ejemplo:
 
 **Fuera de la entrega, pendiente de autorización de la cátedra** ([detalle y registro](alcance_cr05.md)):
 
-- Alta de máquinas con su lista de repuestos (RN-07).
-- Lectura de códigos QR o de barras con la cámara: los códigos se escriben a mano.
 - Reconocimiento de repuestos por foto: las fotos se guardan con la incidencia, pero no se analizan.
 
 **Otras limitaciones de esta versión:**
@@ -349,6 +396,8 @@ Ejemplo:
 - **Compras:** no tienen urgencia (RN-04) ni se generan solas al llegar al mínimo. Una compra pasa a Recibida con la primera recepción, aunque lleguen menos unidades que las pedidas.
 - **Consultas sin pantalla:** la trazabilidad y el informe de una incidencia resuelta se consultan desde Swagger. Las fotos y los remitos se guardan, pero no se pueden ver desde la aplicación.
 - **Reservas:** si un uso necesita unidades reservadas, el Encargado tiene que liberar la reserva entera; no se puede liberar una parte.
+- **Lector QR:** la cámara solo se abre en `localhost` o por HTTPS, y el sistema se sirve por HTTP. Desde un celular en la red local el código se escribe a mano.
+- **Máquinas:** no se pueden editar ni dar de baja, ni cambiar su lista de repuestos después del alta. Los repuestos de la lista tienen que existir.
 - **Repuestos y cuentas:** no hay alta de repuestos ni de usuarios, ni cambio de contraseña.
 
 ## 9. Changelog
@@ -357,6 +406,8 @@ Fechas de integración a `main`.
 
 | Fecha | Cambio | PR | Commit |
 | --- | --- | --- | --- |
+| 2026-12-10 | Lector de códigos QR y de barras con la cámara | #42 | `34b670a` |
+| 2026-12-10 | Alta de máquinas con su lista de repuestos (RN-07) | #41 | `f88bb04` |
 | 2026-12-10 | Documentación alineada con el estado del sistema (README, responsables y RN-09) | #39 | `06ec578` |
 | 2026-12-08 | CR-06: pruebas de concurrencia y rollback de RN-10 en PostgreSQL | #37 | `c62d810` |
 | 2026-12-07 | CR-05: pantalla de reservas y panel de Gerencia | #34 | `3321bca` |
