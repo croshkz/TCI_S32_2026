@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { api, mensajeDeError } from '../api/client'
+import CampoCodigo from '../escaner/CampoCodigo'
 
 type Turno = 'manana' | 'tarde' | 'noche'
 
@@ -50,10 +51,15 @@ export default function Incidencia() {
   return (
     <section className="vista">
       <form onSubmit={enviar}>
-        <div className="campo">
-          <label htmlFor="codigo-maquina">Máquina</label>
-          <input type="text" id="codigo-maquina" name="codigo_maquina" placeholder="Código QR de la máquina" value={codigoMaquina} onChange={(evento) => setCodigoMaquina(evento.target.value)} required />
-        </div>
+        <CampoCodigo
+          id="codigo-maquina"
+          etiqueta="Máquina"
+          name="codigo_maquina"
+          placeholder="Código QR de la máquina"
+          valor={codigoMaquina}
+          onCambio={setCodigoMaquina}
+          onEscaneado={setCodigoMaquina}
+        />
 
         <div className="campo">
           <label htmlFor="descripcion">Descripción del problema</label>

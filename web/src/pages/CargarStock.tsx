@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, mensajeDeError, type Compra } from '../api/client'
 import { useRepuesto } from '../api/useRepuesto'
+import CampoCodigo from '../escaner/CampoCodigo'
 
 const CODIGO_INICIAL = 'REP-6204'
 
@@ -91,22 +92,17 @@ export default function CargarStock() {
   return (
     <section className="vista">
       <form onSubmit={cargar}>
-        <div className="campo">
-          <label htmlFor="stock-codigo-repuesto">Código del repuesto</label>
-          <div className="input-con-boton">
-            <input
-              type="text"
-              id="stock-codigo-repuesto"
-              placeholder="Código QR o de barras"
-              value={codigo}
-              onChange={(evento) => setCodigo(evento.target.value)}
-              required
-            />
-            <button type="button" className="btn-secundario" onClick={() => buscar(codigo)}>
-              Buscar
-            </button>
-          </div>
-        </div>
+        <CampoCodigo
+          id="stock-codigo-repuesto"
+          etiqueta="Código del repuesto"
+          valor={codigo}
+          onCambio={setCodigo}
+          onBuscar={buscar}
+          onEscaneado={(leido) => {
+            setCodigo(leido)
+            buscar(leido)
+          }}
+        />
 
         <div className="campo">
           <span className="etiqueta">Datos del repuesto</span>
