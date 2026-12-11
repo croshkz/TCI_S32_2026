@@ -153,6 +153,7 @@ Los tests usan una base aparte (`planta_test`), que se crea sola y se vacía ant
 | [`test_auth_jwt.py`](api/tests/test_auth_jwt.py) | Login, expiración y firma del token, que el rol no se pueda alterar editando el token, contraseñas hasheadas y seed idempotente. |
 | [`test_auth_y_endpoints.py`](api/tests/test_auth_y_endpoints.py) | 401 y 403 por rol, alta de incidencias con fotos, paso a reparación, turno y carga de stock (RN-08). |
 | [`test_incidencias.py`](api/tests/test_incidencias.py) | Flujo de incidencias: reporte con foto, máquina inexistente, permisos, paso a reparación y transición inválida. |
+| [`test_rn07_alta_maquina.py`](api/tests/test_rn07_alta_maquina.py) | RN-07: alta de máquina con su lista de repuestos (solo Encargado), código o repuesto duplicado, repuesto inexistente sin dejar la máquina a medias, y faltante calculado sobre el disponible. |
 | [`test_rn08_recepcion.py`](api/tests/test_rn08_recepcion.py) | RN-08: alta de recepción de stock, actualización de lote y ubicación, remito, movimiento `ENTRADA` inmutable y restricción por rol. |
 | [`test_contrato.py`](api/tests/test_contrato.py) | El backend implementa exactamente las operaciones de `openapi.yaml`, ni más ni menos. |
 | [`test_compras.py`](api/tests/test_compras.py) | CR-01: tests unitarios de solicitudes de compra (`PENDIENTE`/`RECIBIDA`), validaciones y vínculo con recepciones de stock. |
@@ -208,7 +209,7 @@ En modo desarrollo, Vite reenvía `/api` a la API real en `localhost:8000`.
 - **Notificaciones:** los avisos de RN-09 (incidencia reportada, cambio de parte, pedido de compra, resolución, alerta de umbral y reserva liberada) se escriben en el log de la API con su evento y sus destinatarios por rol; todavía no se envían por correo. El envío está detrás de una interfaz (`Notificador`), así que un adaptador de correo se puede agregar sin tocar las reglas de negocio.
 - **Cuentas:** son las cuatro cuentas de demo del seed. No hay alta de usuarios ni cambio de contraseña desde la aplicación.
 - **Sesión:** el token dura 8 horas (un turno, configurable con `JWT_MINUTOS`) y no se renueva solo. Cuando vence, el front pide volver a ingresar. El token se guarda en `sessionStorage` y se borra al cerrar la pestaña.
-- **Front:** las pantallas cubren incidencias, seguimiento y resolución, uso de repuestos, solicitudes de compra, carga de stock, reservas (crear, ejecutar y liberar) y un panel de consulta para Gerencia. El alta de máquinas, el lector QR y el reconocimiento por foto quedan fuera de alcance, pendientes de aprobación de la cátedra (ver [docs/alcance_cr05.md](docs/alcance_cr05.md)).
+- **Front:** las pantallas cubren incidencias, seguimiento y resolución, uso de repuestos, solicitudes de compra, carga de stock, reservas (crear, ejecutar y liberar), alta de máquinas con su lista de repuestos (RN-07) y un panel de consulta para Gerencia. El lector QR y el reconocimiento por foto quedan fuera de alcance, pendientes de aprobación de la cátedra (ver [docs/alcance_cr05.md](docs/alcance_cr05.md)).
 - **Escaneo:** el CU-01 prevé escanear el código del envase con la cámara; por ahora el código se ingresa a mano.
 
 ## Estructura del repositorio
